@@ -2,9 +2,18 @@
 from __future__ import annotations
 import sqlite3
 import os
+from contextlib import closing
+from pathlib import Path
 
-def initialize_database(db, *, schema_version, ensure_smart_schema, ensure_inbox_schema, ensure_document_hub_schema, ensure_action_center_schema, ensure_correspondence_schema, ensure_workspace_plus_schema, ensure_case_categories_schema, ensure_caseflow_schema, reconcile_task_alerts, seed_demo) -> None:
+def reject_newer_database(path, maximum):
+    with closing(sqlite3.connect(Path(path).resolve().as_uri()+"?mode=ro",uri=True)) as con:
+        version=con.execute("PRAGMA user_version").fetchone()[0]
+        if version>maximum: raise RuntimeError(f"Nowszy schemat {version}; obsługiwany maksymalnie {maximum}. Nie zmieniono bazy.")
+
+def initialize_database(db, *, schema_version, ensure_smart_schema, ensure_inbox_schema, ensure_document_hub_schema, ensure_action_center_schema, ensure_correspondence_schema, ensure_workspace_plus_schema, ensure_case_categories_schema, ensure_caseflow_schema, reconcile_task_alerts, seed_demo, extra_schema=()) -> None:
     with db() as con:
+        version=con.execute("PRAGMA user_version").fetchone()[0]
+        if version>schema_version: raise RuntimeError(f"Nowszy schemat {version}; obsługiwany maksymalnie {schema_version}.")
         try:
             con.execute("PRAGMA journal_mode=WAL")
         except sqlite3.DatabaseError:
@@ -461,6 +470,8 @@ def initialize_database(db, *, schema_version, ensure_smart_schema, ensure_inbox
         ensure_caseflow_schema(con)
         # Scala stare osobne monity/alerty i zadania. Operacja jest idempotentna.
         reconcile_task_alerts(con)
+
+        for hook in extra_schema: hook(con)
 
         # Jawny numer wersji schematu przygotowuje bezpieczne migracje.
         con.execute(f"PRAGMA user_version={schema_version}")

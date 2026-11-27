@@ -28,6 +28,9 @@ import tempfile
 import time
 import uuid
 from dataclasses import dataclass
+from contextlib import contextmanager, ExitStack
+import threading
+from rk_core.data_lease import DataLease, LeaseBusy
 from datetime import datetime
 from pathlib import Path
 from typing import Iterable
@@ -109,60 +112,78 @@ def _pid_alive(pid: int) -> bool:
             return False
         os.kill(pid, 0)
         return True
-    except Exception:
+    except PermissionError:
+        return True
+    except OSError:
         return False
 
 
-def active_lock(data_dir: Path) -> dict | None:
-    p = lock_path(data_dir)
-    if not p.is_file():
-        return None
+_LEASES = {}
+_LEASE_GUARD = threading.RLock()
+
+
+def _legacy_lock(data):
+    p=lock_path(data)
+    if not p.is_file(): return None
     try:
-        info = json.loads(p.read_text(encoding="utf-8"))
-        pid = int(info.get("pid") or 0)
-        if _pid_alive(pid):
-            return info
-    except Exception:
-        pass
-    # Stary/uszkodzony lock nie może blokować programu na zawsze.
-    try:
-        p.unlink(missing_ok=True)
-    except OSError:
-        pass
+        info=json.loads(p.read_text(encoding='utf-8'))
+        host=os.environ.get('COMPUTERNAME') or os.environ.get('HOSTNAME') or ''
+        if info.get('host') and info['host'] != host: return info
+        if _pid_alive(int(info.get('pid') or 0)): return info
+    except (OSError,ValueError,TypeError):
+        # Invalid legacy metadata is ambiguous: do not steal an active lock.
+        return {'pid':'nieznany','mode':'legacy'}
     return None
 
 
+def active_lock(data_dir: Path) -> dict | None:
+    data=_norm_path(data_dir)
+    if not data.exists(): return None
+    try:
+        with DataLease(data): return _legacy_lock(data)
+    except LeaseBusy:
+        try: return json.loads(lock_path(data).read_text(encoding='utf-8'))
+        except (OSError,ValueError): return {'pid':'nieznany','mode':'lease'}
+
+
 def acquire_app_lock(data_dir: str | Path, mode: str) -> Path:
-    data = _norm_path(data_dir)
-    data.mkdir(parents=True, exist_ok=True)
-    existing = active_lock(data)
-    if existing:
-        raise SyncError(f"RK KANCELARIA jest już uruchomiona dla danych: {data} (PID {existing.get('pid')}).")
-    p = lock_path(data)
-    payload = {
-        "pid": os.getpid(),
-        "mode": mode,
-        "started_at": datetime.now().isoformat(timespec="seconds"),
-        "host": os.environ.get("COMPUTERNAME") or os.environ.get("HOSTNAME") or "",
-    }
-    tmp = p.with_name(p.name + ".tmp")
-    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, p)
-    return p
+    data=_norm_path(data_dir)
+    with _LEASE_GUARD:
+        if data in _LEASES: raise SyncError(f'Katalog danych jest już zajęty: {data}')
+        lease=DataLease(data)
+        try: lease.acquire()
+        except LeaseBusy as exc: raise SyncError(str(exc)) from exc
+        try:
+            if _legacy_lock(data): raise SyncError(f'Aktywna lub niejednoznaczna blokada poprzedniej wersji: {data}')
+            p=lock_path(data)
+            from rk_core.files import atomic_write_bytes
+            payload={'pid':os.getpid(),'mode':mode,'started_at':datetime.now().isoformat(timespec='seconds'),'host':os.environ.get('COMPUTERNAME') or os.environ.get('HOSTNAME') or ''}
+            atomic_write_bytes(p,json.dumps(payload,ensure_ascii=False).encode())
+            _LEASES[data]=lease
+            return p
+        except BaseException:
+            lease.release(); raise
 
 
 def release_app_lock(data_dir: str | Path) -> None:
-    try:
-        p = lock_path(_norm_path(data_dir))
-        if p.is_file():
-            try:
-                info = json.loads(p.read_text(encoding="utf-8"))
-            except Exception:
-                info = {}
-            if not info or int(info.get("pid") or 0) == os.getpid():
-                p.unlink(missing_ok=True)
-    except Exception:
-        pass
+    data=_norm_path(data_dir)
+    with _LEASE_GUARD:
+        lease=_LEASES.pop(data,None)
+        if lease is None: return
+        try: lock_path(data).unlink(missing_ok=True)
+        finally: lease.release()
+
+
+@contextmanager
+def _pair_lease(first,second):
+    paths=sorted({_norm_path(first),_norm_path(second)},key=str)
+    if len(paths)!=2 or paths[0] in paths[1].parents or paths[1] in paths[0].parents:
+        raise SyncError('Katalogi danych muszą być rozłączne.')
+    with ExitStack() as stack:
+        for path in paths:
+            acquire_app_lock(path,'sync')
+            stack.callback(release_app_lock,path)
+        yield
 
 
 def _sqlite_integrity(path: Path) -> tuple[bool, str]:
@@ -430,12 +451,17 @@ def _replace_dir(staged: Path, destination: Path) -> None:
 
 
 def copy_full_state(source: Path, destination: Path, label: str) -> Path:
+    with _pair_lease(source,destination):
+        return _copy_full_state_locked(source,destination,label)
+
+
+def _copy_full_state_locked(source: Path, destination: Path, label: str) -> Path:
     """Replace the full state with automatic rollback on caught errors."""
     source=_norm_path(source);destination=_norm_path(destination)
     if source==destination:raise SyncError('Źródło i cel to ten sam katalog.')
-    if active_lock(source) or active_lock(destination):
-        raise SyncError('Zamknij obie instancje RK KANCELARIA przed synchronizacją.')
-    if pending_sync_journal(destination):
+    if any((p/'.rk_file_transactions').is_dir() and any((p/'.rk_file_transactions').glob('*.json')) for p in (source,destination)):
+        raise SyncError('Niedokończona transakcja plików. Uruchom program w celu odzyskania danych przed synchronizacją.')
+    if pending_sync_journal(source) or pending_sync_journal(destination):
         raise SyncError('Niedokończona synchronizacja. Najpierw przywróć kopię, nie nadpisuj danych.')
     src_db=source/'sprawnik.sqlite3'
     if not src_db.is_file():raise SyncError('Brak źródłowej bazy SQLite: '+str(src_db))
@@ -455,6 +481,8 @@ def copy_full_state(source: Path, destination: Path, label: str) -> Path:
         _sqlite_backup(src_db,stage_db)
         _apply_local_settings(stage_db,settings)
         for dirname in MANAGED_DIRS:_copytree(source/dirname,stage/dirname)
+        from rk_core.snapshot_consistency import verify_data_tree
+        verify_data_tree(stage_db,stage/'dokumenty',stage/'projekty_pism',max_schema=SCHEMA_VERSION)
         commit_staged(destination,backup,stage_db,stage,MANAGED_DIRS,_replace_dir,_sqlite_integrity)
         return backup
     except SyncRecoveryRequired as exc:raise SyncError(str(exc)) from exc
@@ -475,7 +503,15 @@ def _check_pair_paths(installed: Path, portable: Path) -> None:
 def sync(installed: str | Path, portable: str | Path, prefer: str = "auto") -> SyncResult:
     inst = _norm_path(installed)
     port = _norm_path(portable)
-    _check_pair_paths(inst, port)
+    with _pair_lease(inst,port):
+        return _sync_locked(inst,port,prefer)
+
+
+def _sync_locked(inst,port,prefer):
+    if any((p/'.rk_file_transactions').is_dir() and any((p/'.rk_file_transactions').glob('*.json')) for p in (inst,port)):
+        raise SyncError("Niedokończona transakcja plików. Najpierw uruchom program w celu odzyskania.")
+    if pending_sync_journal(inst) or pending_sync_journal(port):
+        raise SyncError("Najpierw odzyskaj dane z niedokończonej synchronizacji.")
     si, sp = snapshot(inst), snapshot(port)
     sti, stp = read_state(inst), read_state(port)
     baseline, pair_id = _common_baseline(sti, stp)
@@ -513,10 +549,10 @@ def sync(installed: str | Path, portable: str | Path, prefer: str = "auto") -> S
             )
 
     if direction == "installed":
-        backup = copy_full_state(inst, port, "przed_nadpisaniem_portable")
+        backup = _copy_full_state_locked(inst, port, "przed_nadpisaniem_portable")
         after_i, after_p = snapshot(inst), snapshot(port)
     else:
-        backup = copy_full_state(port, inst, "przed_nadpisaniem_installed")
+        backup = _copy_full_state_locked(port, inst, "przed_nadpisaniem_installed")
         after_i, after_p = snapshot(inst), snapshot(port)
     if after_i.fingerprint != after_p.fingerprint:
         raise SyncError("Kontrola po synchronizacji wykazała różnicę danych. Backup został zachowany.")

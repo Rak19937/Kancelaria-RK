@@ -39,7 +39,7 @@ class CombinedUpdateTests(unittest.TestCase):
                 self.assertIn(marker, self.schema)
         for marker in (
             'from rk_core.schema import initialize_database',
-            'initialize_database(db, schema_version=SCHEMA_VERSION,',
+            'initialize_database(lambda: migration_connection(DB_PATH, DATA_DIR, SCHEMA_VERSION), schema_version=SCHEMA_VERSION,',
             'ensure_inbox_schema=ensure_inbox_schema',
             'ensure_document_hub_schema=ensure_document_hub_schema',
             'ensure_action_center_schema=ensure_action_center_schema',

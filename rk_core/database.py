@@ -12,7 +12,7 @@ def db_connection(db_path, data_dir):
     try:
         con.execute("PRAGMA foreign_keys = ON")
         con.execute("PRAGMA busy_timeout = 15000")
-        con.execute("PRAGMA synchronous = NORMAL")
+        con.execute("PRAGMA synchronous = FULL")
         con.execute("PRAGMA temp_store = MEMORY")
         con.execute("PRAGMA cache_size = -32768")
         con.execute("PRAGMA mmap_size = 134217728")
@@ -25,3 +25,43 @@ def db_connection(db_path, data_dir):
     finally:
         try: con.close()
         except Exception: pass
+
+
+class MigrationConnection(sqlite3.Connection):
+    """Run legacy schema scripts without sqlite3.executescript's implicit COMMIT.
+
+    sqlite3.complete_statement handles quoted semicolons and trigger bodies.
+    Only application-owned schema scripts are accepted; no transaction-control
+    statements occur in these scripts. All schema hooks share one connection.
+    """
+    def executescript(self, script):
+        statement=''
+        cursor=self.cursor()
+        for char in script:
+            statement+=char
+            if char==';' and sqlite3.complete_statement(statement):
+                cursor.execute(statement); statement=''
+                if not self.in_transaction:
+                    raise RuntimeError('Migracja zakończyła transakcję przedwcześnie')
+        if statement.strip(): cursor.execute(statement)
+        return cursor
+
+
+@contextmanager
+def migration_connection(db_path, data_dir, maximum):
+    data_dir.mkdir(parents=True,exist_ok=True)
+    con=sqlite3.connect(db_path,timeout=15,factory=MigrationConnection)
+    con.row_factory=sqlite3.Row
+    try:
+        con.execute('PRAGMA foreign_keys=ON')
+        version=con.execute('PRAGMA user_version').fetchone()[0]
+        if version>maximum: raise RuntimeError(f'Nowszy schemat {version}; obsługiwany maksymalnie {maximum}.')
+        con.execute('PRAGMA journal_mode=WAL')
+        con.execute('PRAGMA synchronous=FULL')
+        con.execute('BEGIN IMMEDIATE')
+        yield con
+        if not con.in_transaction: raise RuntimeError('Utracono transakcję migracji')
+        con.commit()
+    except BaseException:
+        con.rollback(); raise
+    finally: con.close()

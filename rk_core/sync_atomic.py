@@ -12,7 +12,10 @@ import json
 import os
 import shutil
 import uuid
+import sqlite3
+from contextlib import closing
 from pathlib import Path
+from rk_core.files import sync_parent
 
 JOURNAL='.rk_sync_incomplete.json'
 
@@ -32,9 +35,31 @@ def _journal_write(path: Path, data: dict) -> None:
         with tmp.open('w',encoding='utf-8') as f:
             json.dump(data,f,ensure_ascii=False,indent=2)
             f.flush();os.fsync(f.fileno())
-        os.replace(tmp,path)
+        os.replace(tmp,path); sync_parent(path)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def _sidecars(db):
+    return [Path(str(db)+suffix) for suffix in ('-wal','-shm','-journal')]
+
+
+def _quiesce_sqlite(db):
+    """No live database handles are allowed during state replacement."""
+    if db.exists() and any(p.exists() for p in _sidecars(db)):
+        with closing(sqlite3.connect(db,timeout=2)) as con:
+            row=con.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
+            if row and row[0]: raise SyncRecoveryRequired('SQLite jest nadal zajęty (WAL).')
+            mode=con.execute('PRAGMA journal_mode=DELETE').fetchone()[0]
+            if mode.lower()!='delete': raise SyncRecoveryRequired('Nie udało się zamknąć WAL.')
+    if any(p.exists() for p in _sidecars(db)):
+        raise SyncRecoveryRequired('Pozostały pliki SQLite WAL/SHM/journal. Wymagane odzyskanie offline.')
+
+
+def _quarantine_sidecars(db):
+    # Used ONLY for recovery of an interrupted replacement under the data lease.
+    for p in _sidecars(db):
+        if p.exists(): os.replace(p,p.with_name(p.name+'.recovery_'+uuid.uuid4().hex))
 
 
 def restore_from_backup(destination: Path, backup: Path, existed: dict, managed_dirs) -> None:
@@ -49,8 +74,10 @@ def restore_from_backup(destination: Path, backup: Path, existed: dict, managed_
             raise SyncRecoveryRequired('Backup nie zawiera wymaganej poprzedniej bazy SQLite.')
         temp=destination/('.rk_restore_'+uuid.uuid4().hex+'.sqlite3')
         shutil.copy2(original,temp)
+        _quarantine_sidecars(db)
         os.replace(temp,db)
     else:
+        _quarantine_sidecars(db)
         db.unlink(missing_ok=True)
     for dirname in managed_dirs:
         target=destination/dirname
@@ -72,6 +99,8 @@ def commit_staged(destination: Path, backup: Path, staged_db: Path,
     journal=destination/JOURNAL
     if journal.exists():
         raise SyncRecoveryRequired('Wykryto niedokończoną synchronizację. Najpierw przywróć backup wskazany w dzienniku.')
+    _quiesce_sqlite(destination/'sprawnik.sqlite3')
+    _quiesce_sqlite(staged_db)
     present={'db':(destination/'sprawnik.sqlite3').exists()}
     present.update({d:(destination/d).exists() for d in managed_dirs})
     _journal_write(journal,{'format':'rk-sync-0.4-dev2','backup':str(backup.resolve()),
@@ -101,7 +130,13 @@ def commit_staged(destination: Path, backup: Path, staged_db: Path,
 
 def recover_interrupted(data_dir: Path) -> str:
     """Offline recovery from the journal left by a process crash. No network."""
-    data_dir=Path(data_dir).resolve(); journal=data_dir/JOURNAL
+    data_dir=Path(data_dir).resolve()
+    from rk_core.data_lease import DataLease
+    with DataLease(data_dir): return _recover_interrupted_locked(data_dir)
+
+
+def _recover_interrupted_locked(data_dir):
+    journal=data_dir/JOURNAL
     if not journal.is_file():return 'Brak niedokończonej synchronizacji.'
     meta=json.loads(journal.read_text(encoding='utf-8'))
     if meta.get('format')!='rk-sync-0.4-dev2':
@@ -111,8 +146,8 @@ def recover_interrupted(data_dir: Path) -> str:
     if backup==allowed or allowed not in backup.parents:
         raise SyncRecoveryRequired('Dziennik wskazuje backup poza katalogiem synchronizacji.')
     managed=tuple(meta['managed_dirs'])
-    if managed != ('dokumenty','projekty_pism'):
+    if managed not in ((), ('dokumenty','projekty_pism')):
         raise SyncRecoveryRequired('Nieznane katalogi w dzienniku synchronizacji.')
     restore_from_backup(data_dir,backup,meta['original'],managed)
-    journal.unlink(missing_ok=True)
+    journal.unlink(missing_ok=True); sync_parent(journal)
     return 'Przywrócono poprzedni stan bazy i dokumentów z '+str(backup)

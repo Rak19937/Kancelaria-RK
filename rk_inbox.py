@@ -285,8 +285,9 @@ class InboxMixin:
             selected.append((kind, item_title, due, priority, source))
         original = row['original_name']; staged = a.FILES_DIR / '_inbox' / row['stored_name']
         dest = None; doc_id = None; author = self.current_author(fields)
+        from rk_core.file_transactions import document_transaction
         try:
-            with a.db() as con:
+            with document_transaction(a.db, a.FILES_DIR) as (con, tx):
                 con.execute('BEGIN IMMEDIATE')
                 live = con.execute('SELECT * FROM inbox_items WHERE id=?', (item_id,)).fetchone()
                 if not live or live['status'] != 'pending':
@@ -304,7 +305,8 @@ class InboxMixin:
                 raw = staged.read_bytes()
                 if hashlib.sha256(raw).hexdigest() != live['file_hash']:
                     raise ValueError('Plik oczekujący został zmieniony lub uszkodzony. Wgraj go ponownie.')
-                a.atomic_write_bytes(dest, raw)
+                tx.write(dest, raw)
+                tx.retire(staged)
                 cur = con.execute("""INSERT INTO documents
                     (case_id,doc_date,received_date,delivered_date,doc_type,doc_status,title,description,
                     stored_name,original_name,created_by,updated_by,file_hash,extracted_text,
@@ -334,13 +336,10 @@ class InboxMixin:
                 con.execute("UPDATE inbox_items SET status='approved',document_id=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP,extracted_text='',suggestions_json='[]' WHERE id=?",
                             (doc_id, author, item_id))
         except Exception as exc:
-            if dest:
-                dest.unlink(missing_ok=True)
             if isinstance(exc, ValueError):
                 return self._inbox_error(str(exc), 409, f'/inbox/{item_id}')
             a.log_app_exception('/inbox/approve', exc)
             return self._inbox_error('Nie udało się zapisać pisma i czynności; nie zatwierdzono zmian.', 500, f'/inbox/{item_id}')
-        staged.unlink(missing_ok=True)
         return self.redirect(f'/document/{doc_id}/open')
 
     def inbox_retry(self,item_id:int,fields):
@@ -351,12 +350,13 @@ class InboxMixin:
 
     def inbox_discard(self, item_id: int, fields):
         a = self._app()
-        with a.db() as con:
+        from rk_core.file_transactions import document_transaction
+        with document_transaction(a.db, a.FILES_DIR) as (con, tx):
             con.execute('BEGIN IMMEDIATE')
             row = con.execute('SELECT * FROM inbox_items WHERE id=?', (item_id,)).fetchone()
             if not row or row['status'] != 'pending':
                 return self._inbox_error('Dokument nie jest już oczekujący.', 409)
             con.execute("UPDATE inbox_items SET status='discarded',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP,extracted_text='',suggestions_json='[]' WHERE id=?",
                         (self.current_author(fields), item_id))
-        (a.FILES_DIR / '_inbox' / row['stored_name']).unlink(missing_ok=True)
+            tx.retire(a.FILES_DIR / '_inbox' / row['stored_name'])
         return self.redirect('/inbox')

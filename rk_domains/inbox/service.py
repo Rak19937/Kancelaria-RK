@@ -9,6 +9,7 @@ import uuid
 from pathlib import Path
 from rk_domains.inbox.analysis import analyze_letter
 from rk_domains.inbox.worker import queue_job,start_worker
+from rk_core.file_transactions import document_transaction
 
 class InboxUploadValidationError(ValueError):
     def __init__(self, message: str, status: int=400):
@@ -26,7 +27,6 @@ def stage_inbox_upload(app, uploaded, author: str, *, allowed_suffixes: set[str]
         raise InboxUploadValidationError('Plik musi mieć od 1 bajta do 20 MB.',413)
     dest=app.FILES_DIR/'_inbox'/(uuid.uuid4().hex+suffix)
     async_mode=bool(getattr(app,'INBOX_ASYNC_MODE',False))
-    committed=False
     try:
         if async_mode:
             # Upload is immediate. OCR worker only reads the saved original.
@@ -36,8 +36,8 @@ def stage_inbox_upload(app, uploaded, author: str, *, allowed_suffixes: set[str]
             # Kept for existing offline test stubs and legacy integration tools.
             extracted,used,status,language=app.extract_document_text(name,data)
             analysis=analyze_letter(extracted)
-        app.atomic_write_bytes(dest,data)
-        with app.db() as con:
+        with document_transaction(app.db, app.FILES_DIR) as (con, tx):
+            tx.write(dest,data)
             cur=con.execute('''INSERT INTO inbox_items
                 (original_name,stored_name,file_hash,extracted_text,ocr_status,
                  ocr_used,ocr_language,suggestions_json,created_by)
@@ -46,11 +46,8 @@ def stage_inbox_upload(app, uploaded, author: str, *, allowed_suffixes: set[str]
                  status,int(bool(used)),language,json.dumps(analysis,ensure_ascii=False),author))
             item_id=int(cur.lastrowid)
             if async_mode:queue_job(con,item_id)
-        committed=True
         if async_mode:start_worker(app)
         return item_id
     except Exception:
-        # Only remove the original when its DB record has not been committed.
-        # If the worker failed after commit, leave the saved original recoverable.
-        if not committed:dest.unlink(missing_ok=True)
+        # The transaction journal resolves the original against committed metadata.
         raise
