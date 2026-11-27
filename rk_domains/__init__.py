@@ -1,1 +1,1 @@
-"""Moduły RK KANCELARIA 0.4.0-dev1."""
+"""One persistent OCR scheduler for documents and inbox items."""
