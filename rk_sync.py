@@ -31,6 +31,8 @@ from dataclasses import dataclass
 from contextlib import contextmanager, ExitStack
 import threading
 from rk_core.data_lease import DataLease, LeaseBusy
+from rk_core.safe_paths import tree, checked, check_db_path, copy_tree, open_regular
+import stat
 from datetime import datetime
 from pathlib import Path
 from typing import Iterable
@@ -202,6 +204,7 @@ def _sqlite_integrity(path: Path) -> tuple[bool, str]:
 
 
 def _sqlite_backup(src: Path, dst: Path) -> None:
+    check_db_path(src)
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(dst.name + ".tmp_" + uuid.uuid4().hex)
     try:
@@ -233,6 +236,7 @@ def _canonical_value(value):
 
 
 def _db_fingerprint(db_path: Path) -> tuple[str, int, bool]:
+    check_db_path(db_path)
     if not db_path.is_file():
         return hashlib.sha256(b"NO_DB").hexdigest(), 0, False
     ok, why = _sqlite_integrity(db_path)
@@ -286,7 +290,7 @@ def _db_fingerprint(db_path: Path) -> tuple[str, int, bool]:
 
 def _file_sha256(path: Path) -> str:
     h = hashlib.sha256()
-    with path.open("rb") as f:
+    with open_regular(path) as f:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
@@ -298,9 +302,8 @@ def _files_fingerprint(data_dir: Path) -> tuple[str, bool]:
     for dirname in MANAGED_DIRS:
         root = data_dir / dirname
         h.update(("DIR:" + dirname + "\n").encode("utf-8"))
-        if not root.is_dir():
-            continue
-        for p in sorted((x for x in root.rglob("*") if x.is_file()), key=lambda x: x.relative_to(root).as_posix().lower()):
+        for p, st in tree(root):
+            if not stat.S_ISREG(st.st_mode):continue
             rel = p.relative_to(root).as_posix()
             h.update(rel.encode("utf-8", errors="surrogatepass"))
             h.update(b"\0")
@@ -314,6 +317,13 @@ def _files_fingerprint(data_dir: Path) -> tuple[str, bool]:
 
 def snapshot(data_dir: str | Path) -> Snapshot:
     data = _norm_path(data_dir)
+    check_db_path(data/"sprawnik.sqlite3")
+    for dirname in MANAGED_DIRS:list(tree(data/dirname))
+    from rk_core.snapshot_consistency import verify_data_tree
+    if (data/'sprawnik.sqlite3').is_file():
+        verify_data_tree(data/'sprawnik.sqlite3',data/'dokumenty',data/'projekty_pism',max_schema=SCHEMA_VERSION)
+    elif any(stat.S_ISREG(st.st_mode) for dirname in MANAGED_DIRS for _,st in tree(data/dirname)):
+        raise SyncError('Dokumenty istnieją, ale brakuje bazy danych.')
     db_hash, user_version, db_meaningful = _db_fingerprint(data / "sprawnik.sqlite3")
     files_hash, files_meaningful = _files_fingerprint(data)
     total = hashlib.sha256((db_hash + ":" + files_hash).encode("ascii")).hexdigest()
@@ -400,13 +410,18 @@ def _apply_local_settings(db_path: Path, values: dict[str, str]) -> None:
 
 
 def _copytree(src: Path, dst: Path) -> None:
-    if not src.is_dir():
-        dst.mkdir(parents=True, exist_ok=True)
-        return
-    shutil.copytree(src, dst, copy_function=shutil.copy2, dirs_exist_ok=False)
+    copy_tree(src,dst)
 
 
 def backup_destination(data_dir: Path, label: str) -> Path:
+    from rk_core.sync_atomic import _state
+    from rk_core.snapshot_consistency import verify_data_tree
+    check_db_path(data_dir/"sprawnik.sqlite3")
+    for dirname in MANAGED_DIRS:list(tree(data_dir/dirname))
+    # Source integrity before copying any file. WAL normalization happens under lease.
+    if (data_dir/"sprawnik.sqlite3").is_file():verify_data_tree(data_dir/"sprawnik.sqlite3",data_dir/"dokumenty",data_dir/"projekty_pism",max_schema=SCHEMA_VERSION)
+    else: _state(data_dir)
+    checked(data_dir/BACKUP_DIR_NAME,missing=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     root = data_dir / BACKUP_DIR_NAME / f"{stamp}_{label}_{uuid.uuid4().hex[:6]}"
     root.mkdir(parents=True, exist_ok=False)
@@ -468,7 +483,13 @@ def _copy_full_state_locked(source: Path, destination: Path, label: str) -> Path
     if pending_sync_journal(source) or pending_sync_journal(destination):
         raise SyncError('Niedokończona synchronizacja. Najpierw przywróć kopię, nie nadpisuj danych.')
     src_db=source/'sprawnik.sqlite3'
+    check_db_path(src_db)
+    from rk_core.snapshot_consistency import verify_data_tree
     if not src_db.is_file():raise SyncError('Brak źródłowej bazy SQLite: '+str(src_db))
+    from rk_core.sync_atomic import logical_db_digest
+    before_files=verify_data_tree(src_db,source/'dokumenty',source/'projekty_pism',max_schema=SCHEMA_VERSION)
+    before_files.pop('sprawnik.sqlite3')
+    before_db=logical_db_digest(src_db)
     ok,why=_sqlite_integrity(src_db)
     if not ok:raise SyncError('Baza źródłowa jest uszkodzona: '+str(why))
     conn=sqlite3.connect(src_db)
@@ -487,6 +508,8 @@ def _copy_full_state_locked(source: Path, destination: Path, label: str) -> Path
         for dirname in MANAGED_DIRS:_copytree(source/dirname,stage/dirname)
         from rk_core.snapshot_consistency import verify_data_tree
         verify_data_tree(stage_db,stage/'dokumenty',stage/'projekty_pism',max_schema=SCHEMA_VERSION)
+        after_files=verify_data_tree(src_db,source/'dokumenty',source/'projekty_pism',max_schema=SCHEMA_VERSION);after_files.pop('sprawnik.sqlite3')
+        if before_files!=after_files or before_db!=logical_db_digest(src_db):raise SyncError('Źródło zmieniło się podczas kopiowania.')
         commit_staged(destination,backup,stage_db,stage,MANAGED_DIRS,_replace_dir,_sqlite_integrity)
         return backup
     except SyncRecoveryRequired as exc:raise SyncError(str(exc)) from exc

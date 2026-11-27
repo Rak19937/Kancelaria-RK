@@ -69,14 +69,14 @@ class IntegrityTests(unittest.TestCase):
             with migration_connection(self.dbpath,self.root,333): pass
         with self.db() as c:self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],999)
     def test_migration_rollback_across_scripts(self):
-        with self.db() as c:c.execute('PRAGMA user_version=332')
+        with self.db() as c:c.execute('PRAGMA user_version=331')
         with self.assertRaisesRegex(RuntimeError,'injected'):
             with migration_connection(self.dbpath,self.root,333) as c:
                 c.executescript('CREATE TABLE new_table(id INT); INSERT INTO new_table VALUES(1);')
                 c.executescript('CREATE TABLE other_table(id INT);')
                 c.execute('PRAGMA user_version=333');raise RuntimeError('injected')
         with self.db() as c:
-            self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],332)
+            self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],331)
             self.assertIsNone(c.execute("SELECT 1 FROM sqlite_master WHERE name='new_table'").fetchone())
     def test_exclusive_lease_other_process(self):
         code='from rk_core.data_lease import DataLease, LeaseBusy; import sys\ntry:\n with DataLease(sys.argv[1]): pass\nexcept LeaseBusy: sys.exit(7)'

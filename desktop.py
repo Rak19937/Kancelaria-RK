@@ -220,9 +220,47 @@ def self_test() -> int:
             except Exception: pass
 
 
+def offline_recovery_dialog() -> int:
+    """Explicit operator action before sync/backend startup; no secret in argv."""
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, simpledialog
+    from rk_core.sync_atomic import pending_sync_journal, recover_interrupted
+    root=tk.Tk();root.withdraw()
+    try:
+        if pending_sync_journal(app.DATA_DIR):
+            if not messagebox.askyesno('RK KANCELARIA – odzyskiwanie','Wykryto przerwaną operację. Dokończyć ją z zachowanej kopii? Zamknij wszystkie inne instancje.',parent=root):return 1
+            messagebox.showinfo('Recovery',recover_interrupted(app.DATA_DIR),parent=root);return 0
+        if app.PENDING_RESTORE_MARKER.exists():
+            if not messagebox.askyesno('RK KANCELARIA – odzyskiwanie','Dokończyć wcześniej przygotowane przywracanie? Dane mogą zostać zastąpione kopią.',parent=root):return 1
+            import rk_sync
+            rk_sync.acquire_app_lock(app.DATA_DIR,'offline_recovery')
+            try:msg=app.apply_pending_restore_if_any()
+            finally:rk_sync.release_app_lock(app.DATA_DIR)
+            messagebox.showinfo('Recovery',msg,parent=root);return 0
+        path=filedialog.askopenfilename(parent=root,title='Wybierz zaufaną pełną kopię RK KANCELARIA',filetypes=[('Kopie RK','*.rkenc *.zip'),('Wszystkie pliki','*.*')])
+        if not path:return 1
+        if not messagebox.askyesno('Przywrócenie danych','Zastąpić aktywną bazę i wszystkie dokumenty wybraną kopią? Zamknij inne instancje. Stan bieżący zostanie zachowany w backupie lub kwarantannie.',parent=root):return 1
+        from rk_core.safe_paths import open_regular
+        with open_regular(Path(path)) as f:encrypted=f.read(6)==b'RKENC1'
+        secret='';allow_plaintext=False
+        if encrypted:
+            secret=simpledialog.askstring('Hasło backupu','Podaj hasło kopii:',show='*',parent=root)
+            if not secret:return 1
+        else:
+            allow_plaintext=messagebox.askyesno('Brak uwierzytelnienia kopii','ZIP bez szyfrowania nie dowodzi autentyczności. Czy potwierdzasz zaufane pochodzenie kopii?',parent=root)
+            if not allow_plaintext:return 1
+        msg=app.offline_restore_snapshot(Path(path),secret,allow_plaintext=allow_plaintext)
+        messagebox.showinfo('Recovery',msg+'\nUruchom aplikację ponownie.',parent=root);return 0
+    except Exception as exc:
+        messagebox.showerror('Recovery przerwane',str(exc),parent=root);return 2
+    finally:root.destroy()
+
+
 def main() -> int:
     if '--self-test' in sys.argv: return self_test()
-    if not _prestart_sync(): return 4
+    if '--recover-snapshot' in sys.argv: return offline_recovery_dialog()
+    # Pending restore has priority over automatic device sync.
+    if not app.PENDING_RESTORE_MARKER.exists() and not _prestart_sync(): return 4
     try:
         from PySide6.QtCore import QTimer, QUrl, Qt
         from PySide6.QtGui import QIcon, QDesktopServices

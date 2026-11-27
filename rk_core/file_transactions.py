@@ -10,10 +10,18 @@ from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from rk_core.files import atomic_write_bytes, sync_parent
 from rk_core.data_guard import data_guard
+from rk_core.safe_paths import open_regular, checked
 
 
 def _relative(root, path):
-    p = Path(path).resolve().relative_to(Path(root).resolve())
+    root=Path(root);path=Path(path)
+    # Reject symlinks even when their targets remain inside the managed tree.
+    relative=path.relative_to(root)
+    checked(root,missing=True)
+    probe=root
+    for part in relative.parts:
+        probe=probe/part;checked(probe,missing=True)
+    p = path.resolve().relative_to(root.resolve())
     if Path(root).name=='projekty_pism':
         if not p.parts or len(p.parts)>2 or (len(p.parts)==2 and not (p.parts[0].startswith('wersje_') and p.parts[0][7:].isdigit())): raise ValueError('Niedozwolona ścieżka projektu')
         return p.as_posix()
@@ -87,7 +95,7 @@ class FileTransaction:
         tmp=path.with_name(path.name+'.rk_stage_'+self.journal.stem)
         path.parent.mkdir(parents=True,exist_ok=True)
         try:
-            with Path(source).open('rb') as src, tmp.open('xb') as dst:
+            with open_regular(source) as src, tmp.open('xb') as dst:
                 shutil.copyfileobj(src,dst); dst.flush(); os.fsync(dst.fileno())
             os.replace(tmp,path); sync_parent(path)
         finally: tmp.unlink(missing_ok=True)

@@ -1,5 +1,6 @@
 """HTTP adapter for drafts; explicit dependencies, extracted DEV7 method bodies."""
 from __future__ import annotations
+from rk_core.draft_integrity import verify_attachment
 from datetime import date
 from datetime import datetime
 from pathlib import Path
@@ -73,7 +74,7 @@ class DraftsHTTPMixin:
             if files.get('file') and files['file'][1]:
                 original=safe_filename(files['file'][0]); data=files['file'][1]; DRAFTS_DIR.mkdir(parents=True,exist_ok=True); stored=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{original}"; tx.write(DRAFTS_DIR/stored,data)
             status=f.get('status','Roboczy') if f.get('status','Roboczy') in {'Roboczy','Do weryfikacji','Do podpisu','Gotowy','Złożony','Archiwalny'} else 'Roboczy'
-            cur=con.execute("INSERT INTO writing_projects(case_id,title,doc_type,status,due_date,content,notes,stored_name,original_name,created_by,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(cid,title,(f.get('doc_type') or 'Pismo procesowe').strip(),status,f.get('due_date',''),f.get('content',''),f.get('notes',''),stored,original,a,a))
+            cur=con.execute("INSERT INTO writing_projects(case_id,title,doc_type,status,due_date,content,notes,stored_name,original_name,created_by,updated_by,file_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",(cid,title,(f.get('doc_type') or 'Pismo procesowe').strip(),status,f.get('due_date',''),f.get('content',''),f.get('notes',''),stored,original,a,a,verify_attachment(DRAFTS_DIR,stored,sha256_bytes(data) if stored else '')))
             audit(con,cid,'writing_project',cur.lastrowid,'Utworzono projekt pisma',f"Tytuł: {_change_value(title)}\nRodzaj: {_change_value((f.get('doc_type') or 'Pismo procesowe').strip())}\nStatus: {_change_value(status)}\nTermin: {_change_value(f.get('due_date',''))}",a)
             save_draft_version(con,cur.lastrowid,a,'Utworzenie projektu',tx=tx)
         self.redirect(f'/draft/{cur.lastrowid}')
@@ -154,7 +155,7 @@ class DraftsHTTPMixin:
                 details=(details+'\n'+f"• Przypisana sprawa: {_change_value(old['case_id'] or '—')} → {_change_value(cid or '—')}").strip()
             if replaced_file:
                 details=(details+'\n'+f"• Plik: {_change_value(old['original_name'])} → {_change_value(original)}").strip()
-            con.execute("UPDATE writing_projects SET case_id=?,title=?,doc_type=?,status=?,due_date=?,content=?,notes=?,stored_name=?,original_name=?,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",(cid,title,newvals['doc_type'],status,newvals['due_date'],newvals['content'],newvals['notes'],stored,original,a,did))
+            con.execute("UPDATE writing_projects SET case_id=?,title=?,doc_type=?,status=?,due_date=?,content=?,notes=?,stored_name=?,original_name=?,updated_by=?,file_hash=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",(cid,title,newvals['doc_type'],status,newvals['due_date'],newvals['content'],newvals['notes'],stored,original,a,verify_attachment(DRAFTS_DIR,stored,sha256_bytes(data) if replaced_file else old['file_hash']),did))
             if details: audit(con,cid,'writing_project',did,'Edytowano projekt pisma',details,a)
             save_draft_version(con,did,a,'Zapis projektu',tx=tx)
         self.redirect(f'/draft/{did}')
@@ -239,11 +240,12 @@ class DraftsHTTPMixin:
             save_draft_version(con,did,a,'Stan przed przywróceniem starszej wersji',tx=tx)
             if d['stored_name']: tx.retire(DRAFTS_DIR/d['stored_name'])
             stored=original=''
+            verify_attachment(DRAFTS_DIR,v['stored_name'],v['file_hash'])
             if v['stored_name']:
                 src=DRAFTS_DIR/v['stored_name']
                 if not src.is_file(): raise RuntimeError('Brak pliku przywracanej wersji projektu.')
                 newname=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{safe_filename(v['original_name'] or src.name)}"; tx.copy(src,DRAFTS_DIR/newname); stored=newname; original=v['original_name']
-            con.execute("UPDATE writing_projects SET title=?,doc_type=?,status=?,due_date=?,content=?,notes=?,stored_name=?,original_name=?,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",(v['title'],v['doc_type'],v['status'],v['due_date'],v['content'],v['notes'],stored,original,a,did))
+            con.execute("UPDATE writing_projects SET title=?,doc_type=?,status=?,due_date=?,content=?,notes=?,stored_name=?,original_name=?,updated_by=?,file_hash=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",(v['title'],v['doc_type'],v['status'],v['due_date'],v['content'],v['notes'],stored,original,a,verify_attachment(DRAFTS_DIR,stored,v['file_hash']),did))
             save_draft_version(con,did,a,f"Przywrócono wersję v{v['version_no']}",tx=tx)
             audit(con,d['case_id'],'writing_project',did,'Przywrócono wersję projektu',f"Wersja: v{v['version_no']}",a)
         self.redirect(f'/draft/{did}')
@@ -256,6 +258,7 @@ class DraftsHTTPMixin:
         with db() as con: d=con.execute('SELECT * FROM writing_projects WHERE id=?',(did,)).fetchone()
         if not d or not d['stored_name']: return self.send_error(404)
         stored=d['stored_name']
+        verify_attachment(DRAFTS_DIR,stored,d['file_hash'])
         if Path(stored).name!=stored: return self.send_error(404)
         p=(DRAFTS_DIR/stored).resolve()
         if p.parent!=DRAFTS_DIR.resolve() or not p.is_file(): return self.send_error(404)
@@ -267,6 +270,7 @@ class DraftsHTTPMixin:
         db = self.rk_runtime.db
         with db() as con: d=con.execute('SELECT * FROM writing_projects WHERE id=?',(did,)).fetchone()
         if not d or not d['stored_name']: return self.send_error(404)
+        verify_attachment(DRAFTS_DIR,d['stored_name'],d['file_hash'])
         p=DRAFTS_DIR/d['stored_name']
         if not p.exists(): return self.send_error(404)
         ctype=mimetypes.guess_type(d['original_name'])[0] or 'application/octet-stream'; size=p.stat().st_size
@@ -309,7 +313,9 @@ class DraftsHTTPMixin:
         folder=FILES_DIR/f'sprawa_{cid}'; folder.mkdir(parents=True,exist_ok=True)
         if d['stored_name']:
             if not (DRAFTS_DIR/d['stored_name']).is_file(): raise RuntimeError('Brak pliku projektu.')
+            verify_attachment(DRAFTS_DIR,d['stored_name'],d['file_hash'])
             original=d['original_name']; data=(DRAFTS_DIR/d['stored_name']).read_bytes()
+            if sha256_bytes(data)!=d['file_hash']:raise RuntimeError('Niezgodna suma projektu pisma')
         else:
             original=safe_filename((d['title'] or 'projekt')+'.txt'); data=(d['content'] or '').encode('utf-8')
         stored=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{original}"

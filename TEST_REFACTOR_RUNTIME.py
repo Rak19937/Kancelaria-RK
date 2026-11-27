@@ -26,7 +26,7 @@ try:
     app.stop_worker()
     with app.db() as con:
         assert con.execute("SELECT name FROM sqlite_master WHERE name='rk_ocr_jobs'").fetchone()
-        assert con.execute('PRAGMA user_version').fetchone()[0] == 333
+        assert con.execute('PRAGMA user_version').fetchone()[0] == 334
     raw,name=app.create_data_snapshot_zip()
     with zipfile.ZipFile(io.BytesIO(raw)) as z: assert 'sprawnik.sqlite3' in z.namelist()
 finally:

@@ -63,6 +63,8 @@ def migration_connection(db_path, data_dir, maximum):
         con.execute('BEGIN IMMEDIATE')
         yield con
         if not con.in_transaction: raise RuntimeError('Utracono transakcję migracji')
+        # Fail before committing a migration that produced an incomplete schema.
+        check_identity(con,maximum)
         con.commit()
     except BaseException:
         con.rollback(); raise

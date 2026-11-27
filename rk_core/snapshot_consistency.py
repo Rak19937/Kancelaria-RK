@@ -8,6 +8,8 @@ from pathlib import Path, PurePosixPath
 import sqlite3
 import zipfile
 from rk_core.data_guard import data_guard
+from rk_core.safe_paths import tree, check_db_path, open_regular
+import stat
 
 MAX_MEMBER = 256 * 1024 * 1024  # existing restore limit for attachments
 MAX_UNPACKED = 2 * 1024**3
@@ -34,9 +36,9 @@ def expected_file_records(con):
             yield prefix+'/'.join(parts),str(digest or '').lower()
     yield from records('documents',"SELECT 'sprawa_' || case_id,stored_name,{hash} FROM documents WHERE stored_name<>''",'dokumenty/',('case_id','stored_name'))
     yield from records('document_versions',"SELECT 'sprawa_' || d.case_id,v.stored_name,"+('v.file_hash' if 'file_hash' in _columns(con,'document_versions') else "''")+" FROM document_versions v JOIN documents d ON d.id=v.document_id WHERE v.stored_name<>''",'dokumenty/',('document_id','stored_name'))
-    # Draft and vault metadata hashes are not necessarily hashes of stored bytes.
-    yield from records('writing_projects',"SELECT stored_name,'' FROM writing_projects WHERE stored_name<>''",'projekty_pism/',('stored_name',))
-    yield from records('draft_versions',"SELECT stored_name,'' FROM draft_versions WHERE stored_name<>''",'projekty_pism/',('stored_name',))
+    # Draft hashes (schema 334) identify stored bytes; legacy backups lack them.
+    yield from records('writing_projects',"SELECT stored_name,{hash} FROM writing_projects WHERE stored_name<>''",'projekty_pism/',('stored_name',))
+    yield from records('draft_versions',"SELECT stored_name,{hash} FROM draft_versions WHERE stored_name<>''",'projekty_pism/',('stored_name',))
     yield from records('dev3_vault_files',"SELECT stored_name,'' FROM dev3_vault_files WHERE stored_name<>''",'dokumenty/_vault/',('stored_name',))
     yield from records('inbox_items',"SELECT stored_name,{hash} FROM inbox_items WHERE status='pending' AND stored_name<>''",'dokumenty/_inbox/',('stored_name','status'))
 
@@ -60,6 +62,7 @@ def expected_files(con):
 
 
 def verify_restorable_database(db_path, archive_names, hashes=None, *, max_schema=None):
+    check_db_path(db_path)
     from rk_core.db_identity import check_identity
     from rk_core.schema_version import SCHEMA_VERSION
     with contextlib.closing(sqlite3.connect(Path(db_path).resolve().as_uri()+"?mode=ro",uri=True)) as con:
@@ -71,6 +74,12 @@ def verify_restorable_database(db_path, archive_names, hashes=None, *, max_schem
             raise RuntimeError('Snapshot: błąd integralności SQLite')
         if con.execute('PRAGMA foreign_key_check').fetchone() is not None:
             raise RuntimeError('Snapshot: naruszenie kluczy obcych')
+        if _columns(con,'dev5_vault_journal') and con.execute('SELECT 1 FROM dev5_vault_journal LIMIT 1').fetchone():
+            raise RuntimeError('Snapshot: niedokończona transakcja sejfu')
+        if con.execute("PRAGMA user_version").fetchone()[0]>=334:
+            for table in ("writing_projects","draft_versions"):
+                if con.execute(f"SELECT 1 FROM {table} WHERE stored_name<>'' AND (file_hash IS NULL OR length(file_hash)<>64 OR file_hash GLOB '*[^0-9a-f]*')").fetchone():
+                    raise RuntimeError("Brak prawidłowej sumy projektu pisma")
         records=list(expected_file_records(con))
         missing=sorted({name for name,_ in records}-set(archive_names))
         if missing: raise RuntimeError(f'Niekompletny snapshot: brak {len(missing)} plików. Pierwszy: {missing[0]}')
@@ -82,12 +91,13 @@ def verify_restorable_database(db_path, archive_names, hashes=None, *, max_schem
 
 def sha256_file(path):
     h=hashlib.sha256()
-    with Path(path).open('rb') as f:
+    with open_regular(path) as f:
         for chunk in iter(lambda:f.read(1024*1024),b''): h.update(chunk)
     return h.hexdigest()
 
 
 def inventory_hashes(db_path, docs, drafts):
+    check_db_path(db_path)
     files=_files(((Path(docs),'dokumenty'),(Path(drafts),'projekty_pism')))
     return {'sprawnik.sqlite3':sha256_file(db_path), **{name:sha256_file(row[0]) for name,row in files.items()}}
 
@@ -103,18 +113,11 @@ def verify_data_tree(db_path, docs, drafts, *, max_schema, expected=None):
 def _files(roots):
     result = {}
     for root, prefix in roots:
-        if root.is_symlink() or (hasattr(root,'is_junction') and root.is_junction()):
-            raise RuntimeError('Katalog snapshotu nie może być dowiązaniem')
-        if not root.exists():
-            continue
-        for f in sorted(root.rglob('*')):
-            if f.is_symlink() or (hasattr(f, 'is_junction') and f.is_junction()):
-                raise RuntimeError(f'Dowiązanie w danych: {f.name}')
-            if f.is_file():
+        for f, st in tree(root):
+            if stat.S_ISREG(st.st_mode):
                 arc = prefix + '/' + f.relative_to(root).as_posix()
                 if '\\' in arc or ':' in arc or '..' in PurePosixPath(arc).parts:
                     raise RuntimeError('Niedozwolona nazwa pliku')
-                st = f.stat()
                 if st.st_size > MAX_MEMBER:
                     raise RuntimeError(f'Plik przekracza limit przywracania: {f.name}')
                 result[arc] = (f, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
@@ -133,6 +136,7 @@ def capture_snapshot(*, db_path, data_dir, files_dir, drafts_dir, sqlite_backup,
         tmp = data_dir / temporary_name
         roots = ((files_dir, 'dokumenty'), (drafts_dir, 'projekty_pism'))
         try:
+            check_db_path(db_path)
             before = _files(roots)
             if len(before) + 1 > MAX_MEMBERS:
                 raise RuntimeError('Za dużo plików do przywrócenia')
@@ -156,7 +160,7 @@ def capture_snapshot(*, db_path, data_dir, files_dir, drafts_dir, sqlite_backup,
             with zipfile.ZipFile(out, 'w', compression=zipfile.ZIP_DEFLATED) as z:
                 for name, f in [('sprawnik.sqlite3', tmp)] + [(n,x[0]) for n,x in before.items()]:
                     h = hashlib.sha256()
-                    with f.open('rb') as src, z.open(name, 'w', force_zip64=True) as dst:
+                    with open_regular(f) as src, z.open(name, 'w', force_zip64=True) as dst:
                         for chunk in iter(lambda: src.read(1024*1024), b''):
                             h.update(chunk); dst.write(chunk)
                     hashes[name] = h.hexdigest()

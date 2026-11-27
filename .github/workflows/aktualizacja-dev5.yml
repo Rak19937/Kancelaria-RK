@@ -69,7 +69,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$out/Data" | Out-Null
           if ((Get-ChildItem "$out/Data" -Force | Measure-Object).Count -ne 0) { throw 'Unexpected Data contents' }
           Set-Content "$out/portable.flag" 'RK KANCELARIA PORTABLE' -Encoding ascii
-          foreach ($f in @('README_TRUE_PORTABLE.txt','LICENSE.txt','SYNCHRONIZUJ.bat','SYNCHRONIZUJ.vbs','SPRAWDZ_POCHODZENIE.py')) {
+          foreach ($f in @('README_TRUE_PORTABLE.txt','LICENSE.txt','SYNCHRONIZUJ.bat','SYNCHRONIZUJ.vbs','ODZYSKAJ_DANE.bat','SPRAWDZ_POCHODZENIE.py')) {
             Copy-Item -LiteralPath $f -Destination "$out/$f" -Force
           }
           $p = Start-Process -FilePath (Resolve-Path $exe).Path -ArgumentList '--self-test' -Wait -PassThru
@@ -85,10 +85,10 @@ jobs:
           [System.IO.File]::WriteAllLines((Join-Path $root 'SHA256SUMS.txt'),[string[]]$lines,[System.Text.UTF8Encoding]::new($false))
           python SPRAWDZ_POCHODZENIE.py "$out"
           if ($LASTEXITCODE -ne 0) { throw 'Checksum verification failed' }
-          Compress-Archive -Path "$out/*" -DestinationPath 'RK_KANCELARIA_050_DEV21_PORTABLE.zip' -Force
+          Compress-Archive -Path "$out/*" -DestinationPath 'RK_KANCELARIA_050_DEV22_PORTABLE.zip' -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: RK-KANCELARIA-050-DEV2.1-TEST-ONLY
-          path: RK_KANCELARIA_050_DEV21_PORTABLE.zip
+          name: RK-KANCELARIA-050-DEV2.2-TEST-ONLY
+          path: RK_KANCELARIA_050_DEV22_PORTABLE.zip
           if-no-files-found: error
           retention-days: 30

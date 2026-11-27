@@ -4,15 +4,10 @@ from pathlib import Path
 from rk_core.snapshot_consistency import verify_data_tree
 from rk_core.sync_atomic import seal_backup, commit_staged, recover_interrupted, JOURNAL, SyncRecoveryRequired
 
-# Minimal structurally recognised legacy fixture, never a production bypass.
+# Actual schema-only historical fixture, never a production bypass.
 def make_rk_db(path,value):
     with contextlib.closing(sqlite3.connect(path)) as c:
-        c.executescript('''CREATE TABLE cases(id INTEGER PRIMARY KEY,title TEXT,signature TEXT);
-        CREATE TABLE documents(id INTEGER PRIMARY KEY,case_id INT,title TEXT,stored_name TEXT,original_name TEXT,file_hash TEXT);
-        CREATE TABLE tasks(id INTEGER PRIMARY KEY,case_id INT,title TEXT);
-        CREATE TABLE users(id INTEGER PRIMARY KEY,username TEXT,password_hash TEXT,password_salt TEXT);
-        CREATE TABLE app_settings(key TEXT PRIMARY KEY,value TEXT);
-        CREATE TABLE content(value TEXT); PRAGMA user_version=332;''')
+        c.executescript((Path(__file__).parent/'tests_fixtures'/'rk_schema_332.sql').read_text(encoding='utf-8'))
         c.execute('INSERT INTO content VALUES(?)',(value,)); c.commit()
 
 def check_db(path):

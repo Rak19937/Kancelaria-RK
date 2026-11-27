@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""RK KANCELARIA 0.5.0-dev2.1 — Recovery and Integrity Hardening.
+"""RK KANCELARIA 0.5.0-dev2.2 — Recovery and Integrity Hardening.
 
 Czytelny widok sprawy dla laika, globalna linia czasu, kalendarz i alerty,
 relacje „co z czego wynika”, generowane podsumowania oraz lokalna biblioteka prawa.
@@ -100,7 +100,7 @@ from rk_dev7_stability import (check_case_form, preflight_case_delete, verify_ba
 APP_NAME = "RK KANCELARIA"
 DESKTOP_MODE = os.getenv("RK_KANCELARIA_DESKTOP", "0").strip().lower() in {"1", "true", "yes", "tak"}
 APP_AUTHOR = "ROBERT KŁOSOWSKI"
-VERSION = "0.5.0-dev2.1"
+VERSION = "0.5.0-dev2.2"
 RK_UX6_20261108 = True
 RK_DEV7_STABILITY_20261110 = True
 RK_040_DEV5_STABILIZATION_20261108 = True
@@ -343,14 +343,17 @@ def _backup_current_data_before_import() -> Path | None:
     if not DB_PATH.exists() and not FILES_DIR.exists() and not DRAFTS_DIR.exists():
         return None
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    root = PRE_IMPORT_BACKUPS_DIR / f"import_{stamp}"
-    root.mkdir(parents=True, exist_ok=True)
+    from rk_core.safe_paths import copy_tree, tree, checked
+    for folder in (FILES_DIR,DRAFTS_DIR):list(tree(folder))
+    checked(PRE_IMPORT_BACKUPS_DIR,missing=True)
+    root = PRE_IMPORT_BACKUPS_DIR / f"import_{stamp}_{uuid.uuid4().hex[:8]}"
+    root.mkdir(parents=True, exist_ok=False)
     if DB_PATH.exists() and _looks_like_sqlite(DB_PATH):
         _sqlite_backup(DB_PATH, root / "sprawnik.sqlite3")
     if FILES_DIR.exists():
-        shutil.copytree(FILES_DIR, root / "dokumenty", dirs_exist_ok=True, copy_function=shutil.copy2)
+        copy_tree(FILES_DIR, root / "dokumenty")
     if DRAFTS_DIR.exists():
-        shutil.copytree(DRAFTS_DIR, root / "projekty_pism", dirs_exist_ok=True, copy_function=shutil.copy2)
+        copy_tree(DRAFTS_DIR, root / "projekty_pism")
     if VERSION_MARKER.exists():
         try:
             shutil.copy2(VERSION_MARKER, root / ".wersja_programu")
@@ -381,6 +384,8 @@ def schedule_installed_import() -> tuple[bool, str]:
 
 
 def _schedule_installed_import_locked(src_dir,src_db):
+    try: verify_data_tree(src_db,src_dir/'dokumenty',src_dir/'projekty_pism',max_schema=SCHEMA_VERSION)
+    except Exception as exc:return False,str(exc)
     src_summary = _database_summary(src_db)
     if not src_summary["ok"]:
         return False, f"Baza źródłowa nie przeszła kontroli SQLite: {src_summary['reason']}"
@@ -431,10 +436,9 @@ def _schedule_installed_import_locked(src_dir,src_db):
         for staging in (PENDING_IMPORT_DOCS, PENDING_IMPORT_DRAFTS):
             if staging.exists():
                 shutil.rmtree(staging, ignore_errors=True)
-        if (src_dir / "dokumenty").is_dir():
-            shutil.copytree(src_dir / "dokumenty", PENDING_IMPORT_DOCS, copy_function=shutil.copy2)
-        if (src_dir / "projekty_pism").is_dir():
-            shutil.copytree(src_dir / "projekty_pism", PENDING_IMPORT_DRAFTS, copy_function=shutil.copy2)
+        from rk_core.safe_paths import copy_tree
+        copy_tree(src_dir / "dokumenty", PENDING_IMPORT_DOCS)
+        copy_tree(src_dir / "projekty_pism", PENDING_IMPORT_DRAFTS)
 
         PENDING_IMPORT_DOCS.mkdir(parents=True,exist_ok=True); PENDING_IMPORT_DRAFTS.mkdir(parents=True,exist_ok=True)
         hashes=verify_data_tree(PENDING_RESTORE_DB,PENDING_IMPORT_DOCS,PENDING_IMPORT_DRAFTS,max_schema=SCHEMA_VERSION)
@@ -458,6 +462,8 @@ def _schedule_installed_import_locked(src_dir,src_db):
 
 def _sqlite_backup(src: Path, dst: Path) -> None:
     """Kopia SQLite przez API backup, aby uwzględnić również dane z WAL."""
+    from rk_core.safe_paths import check_db_path
+    check_db_path(src)
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_suffix(dst.suffix + ".migracja_tmp")
     if tmp.exists():
@@ -550,6 +556,8 @@ def prepare_runtime():
             MIGRATION_MESSAGE = migrate_legacy_data_if_needed()
             if MIGRATION_MESSAGE.startswith('BŁĄD'):
                 raise RuntimeError(MIGRATION_MESSAGE)
+        if PENDING_RESTORE_MARKER.exists():
+            return # verified restore is handled before migration/upgrade backup
         if DB_PATH.exists():
             from rk_core.schema import reject_newer_database
             reject_newer_database(DB_PATH, SCHEMA_VERSION)
@@ -842,6 +850,36 @@ def schedule_backup_restore(backup_path: Path) -> tuple[bool,str]:
         log_event(f'Planowanie restore {backup_path}: {exc}','ERROR'); return False,str(exc)
 
 
+def offline_restore_snapshot(snapshot_path: Path, secret: str, *, allow_plaintext=False) -> str:
+    """Explicit local restore without starting HTTP/OCR or opening the damaged DB.
+    Caller must obtain user confirmation; encrypted snapshots are authenticated
+    by Fernet. A raw ZIP requires an explicit opt-in (hashes are not signatures).
+    """
+    import rk_sync
+    from rk_core.safe_paths import open_regular, checked
+    snapshot_path=Path(snapshot_path)
+    if snapshot_path.stat().st_size>720*1024*1024:raise RuntimeError('Kopia przekracza limit rozmiaru.')
+    with open_regular(snapshot_path) as f:
+        raw=f.read(720*1024*1024+1)
+    if len(raw)>720*1024*1024:raise RuntimeError('Kopia przekracza limit rozmiaru.')
+    if raw.startswith(b'RKENC1'):
+        if not secret:raise RuntimeError('Podaj hasło do zaszyfrowanej kopii.')
+        raw=decrypted_blob(raw,secret)
+    elif not allow_plaintext:
+        raise RuntimeError('Niezaszyfrowana kopia: wymagane osobne potwierdzenie zaufanego pochodzenia.')
+    rk_sync.acquire_app_lock(DATA_DIR,'offline_rescue')
+    try:
+        if pending_sync_journal(DATA_DIR):raise RuntimeError('Najpierw dokończ poprzednią operację recovery.')
+        for folder in (DATA_DIR,FILES_DIR,DRAFTS_DIR,PENDING_RESTORE_DIR):
+            checked(folder,missing=True);folder.mkdir(parents=True,exist_ok=True)
+        if PENDING_RESTORE_MARKER.exists():raise RuntimeError('Inne przywracanie jest już przygotowane. Nie nadpisano jego staging.')
+        ok,msg=schedule_data_snapshot_restore(raw,snapshot_path.name)
+        if not ok:raise RuntimeError(msg)
+        return apply_pending_restore_if_any()
+    finally:rk_sync.release_app_lock(DATA_DIR)
+
+
+
 def apply_pending_restore_if_any() -> str:
     """Switch DB and attachments as one recoverable operation.
 
@@ -869,10 +907,10 @@ def apply_pending_restore_if_any() -> str:
     full=kind in {'installed_import','cloud_snapshot','data_snapshot'}
     if full and (not PENDING_IMPORT_DOCS.is_dir() or not PENDING_IMPORT_DRAFTS.is_dir()):
         raise RuntimeError('Niekompletny snapshot: brak przygotowanych dokumentów lub projektów. Dane nietknięte.')
-    from rk_core.sync_atomic import commit_staged
+    from rk_core.sync_atomic import commit_staged, rescue_full_state
     from rk_core.file_transactions import recover_file_transactions
-    for root in (FILES_DIR,DRAFTS_DIR):
-        recover_file_transactions(db, root)
+    from rk_core.safe_paths import copy_tree, check_db_path
+    check_db_path(DB_PATH)
     if not isinstance(meta.get('staged_hashes'),dict): raise RuntimeError('Brak manifestu przygotowanego przywracania; zaplanuj je ponownie.')
     verify_data_tree(PENDING_RESTORE_DB, PENDING_IMPORT_DOCS if full else FILES_DIR, PENDING_IMPORT_DRAFTS if full else DRAFTS_DIR, max_schema=SCHEMA_VERSION, expected=meta.get('staged_hashes'))
     import rk_sync
@@ -893,11 +931,33 @@ def apply_pending_restore_if_any() -> str:
                         rawcon.execute("INSERT INTO app_settings(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP",(key,value))
         managed=('dokumenty','projekty_pism') if full else ()
         if full:
-            shutil.copytree(PENDING_IMPORT_DOCS,stage/'dokumenty',copy_function=shutil.copy2)
-            shutil.copytree(PENDING_IMPORT_DRAFTS,stage/'projekty_pism',copy_function=shutil.copy2)
+            copy_tree(PENDING_IMPORT_DOCS,stage/'dokumenty')
+            copy_tree(PENDING_IMPORT_DRAFTS,stage/'projekty_pism')
         verify_data_tree(staged_db, stage/'dokumenty' if full else FILES_DIR, stage/'projekty_pism' if full else DRAFTS_DIR,max_schema=SCHEMA_VERSION)
-        backup=rk_sync.backup_destination(DATA_DIR,'przed_pending_restore')
-        commit_staged(DATA_DIR,backup,staged_db,stage,managed,rk_sync._replace_dir,sqlite_integrity)
+        # Detect damage before backup creation; do not treat permission/disk errors
+        # during backup or commit as a reason to bypass normal rollback.
+        damage=None
+        if DB_PATH.exists():
+            good,reason=sqlite_integrity(DB_PATH)
+            if good:
+                from rk_core.db_identity import verify_identity
+                verify_identity(DB_PATH,SCHEMA_VERSION) # never overwrite an unknown/newer DB automatically
+                try:
+                    verify_data_tree(DB_PATH,FILES_DIR,DRAFTS_DIR,max_schema=SCHEMA_VERSION)
+                    for root in (FILES_DIR,DRAFTS_DIR): recover_file_transactions(db,root)
+                    verify_data_tree(DB_PATH,FILES_DIR,DRAFTS_DIR,max_schema=SCHEMA_VERSION)
+                except RuntimeError as exc:damage=exc
+            else:damage=RuntimeError(reason)
+        elif any(p.is_file() for root in (FILES_DIR,DRAFTS_DIR) for p in root.rglob('*')):
+            damage=RuntimeError('Brak aktywnej bazy z istniejącymi plikami.')
+        if damage is not None:
+            if kind!='data_snapshot' or not full:
+                raise RuntimeError('Uszkodzone dane: wymagany jawnie wybrany pełny snapshot lokalny.') from damage
+            rescue_path=rescue_full_state(DATA_DIR,stage)
+            log_event('Recovery ratunkowe: zachowano kwarantannę '+str(rescue_path),'WARNING')
+        else:
+            backup=rk_sync.backup_destination(DATA_DIR,'przed_pending_restore')
+            commit_staged(DATA_DIR,backup,staged_db,stage,managed,rk_sync._replace_dir,sqlite_integrity)
     except Exception as exc:
         log_event('Bezpieczne przywracanie snapshotu: '+str(exc),'ERROR')
         raise RuntimeError('Nie udało się przywrócić pełnego stanu. Sprawdź dziennik synchronizacji i kopię danych: '+str(exc)) from exc
@@ -926,6 +986,22 @@ def init_db() -> None:
     """Cienka fasada migracji i uruchomienia kolejki OCR."""
     if pending_sync_journal(DATA_DIR):
         raise RuntimeError('Przerwana synchronizacja! Nie otwieraj RK KANCELARIA przed odzyskaniem z kopii Data. Użyj ODZYSKAJ_SYNCHRONIZACJE_040.py.')
+    from rk_core.draft_integrity import migrate_hashes
+    from rk_core.file_transactions import recover_file_transactions
+    from rk_core.safe_paths import check_db_path, tree
+    check_db_path(DB_PATH)
+    for root in (FILES_DIR,DRAFTS_DIR):list(tree(root))
+    if DB_PATH.is_file() and DB_PATH.stat().st_size:
+        with contextlib.closing(sqlite3.connect(DB_PATH)) as pre:
+            objects=pre.execute("SELECT 1 FROM sqlite_master WHERE type='table'").fetchone()
+        if objects:
+            from rk_core.db_identity import verify_identity
+            verify_identity(DB_PATH,SCHEMA_VERSION)
+            for root in (FILES_DIR,DRAFTS_DIR): recover_file_transactions(db,root)
+            with db() as c:
+                vault_journal=c.execute("SELECT 1 FROM sqlite_master WHERE name='dev5_vault_journal' AND type='table'").fetchone()
+            if vault_journal: recover_vault_journal(db,FILES_DIR)
+            verify_data_tree(DB_PATH,FILES_DIR,DRAFTS_DIR,max_schema=SCHEMA_VERSION)
     initialize_database(lambda: migration_connection(DB_PATH, DATA_DIR, SCHEMA_VERSION), schema_version=SCHEMA_VERSION,
         ensure_smart_schema=ensure_smart_schema,
         ensure_inbox_schema=ensure_inbox_schema,
@@ -937,7 +1013,7 @@ def init_db() -> None:
         ensure_caseflow_schema=ensure_caseflow_schema,
         reconcile_task_alerts=reconcile_task_alerts, seed_demo=seed_demo,
         extra_schema=(ensure_dev3_schema, ensure_dev4_schema, ensure_dev5_acl_schema,
-                      ensure_dev5_vault_schema, ensure_ux6_schema))
+                      ensure_dev5_vault_schema, ensure_ux6_schema, lambda con: migrate_hashes(con,DRAFTS_DIR)))
     recover_vault_journal(db,FILES_DIR)
     from rk_core.file_transactions import recover_file_transactions
     recover_file_transactions(db, FILES_DIR)
@@ -1288,6 +1364,8 @@ def save_draft_version(con: sqlite3.Connection, project_id: int, author: str, ch
     if not d:
         return None
     n=int(con.execute('SELECT COALESCE(MAX(version_no),0)+1 FROM draft_versions WHERE project_id=?',(project_id,)).fetchone()[0])
+    from rk_core.draft_integrity import verify_attachment
+    version_hash=verify_attachment(DRAFTS_DIR,d['stored_name'],d['file_hash'])
     version_stored=''
     if d['stored_name']:
         src=DRAFTS_DIR/d['stored_name']
@@ -1296,8 +1374,9 @@ def save_draft_version(con: sqlite3.Connection, project_id: int, author: str, ch
         vdir=DRAFTS_DIR/f'wersje_{project_id}'
         vname=f"v{n:03d}_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{safe_filename(d['original_name'] or src.name)}"
         tx.copy(src,vdir/vname); version_stored=f'wersje_{project_id}/{vname}'
-    cur=con.execute("INSERT INTO draft_versions(project_id,version_no,title,doc_type,status,due_date,content,notes,stored_name,original_name,change_note,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                    (project_id,n,d['title'],d['doc_type'],d['status'],d['due_date'],d['content'],d['notes'],version_stored,d['original_name'],change_note,author))
+        verify_attachment(DRAFTS_DIR,version_stored,version_hash)
+    cur=con.execute("INSERT INTO draft_versions(project_id,version_no,title,doc_type,status,due_date,content,notes,stored_name,original_name,change_note,created_by,file_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (project_id,n,d['title'],d['doc_type'],d['status'],d['due_date'],d['content'],d['notes'],version_stored,d['original_name'],change_note,author,version_hash))
     return cur.lastrowid
 
 

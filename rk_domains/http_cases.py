@@ -2171,7 +2171,7 @@ class CasesHTTPMixin:
                 prefix=f'drafts/{oldid}/'; matches=[n for n in z.namelist() if n.startswith(prefix) and not n.endswith('/')]
                 if matches:
                     filedata=z.read(matches[0]); DRAFTS_DIR.mkdir(parents=True,exist_ok=True); stored=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{original}"; atomic_write_bytes(DRAFTS_DIR/stored,filedata)
-                curw=con.execute("INSERT INTO writing_projects(case_id,title,doc_type,status,due_date,content,notes,stored_name,original_name,created_by,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(cid,w.get('title','Projekt pisma'),w.get('doc_type','Pismo procesowe'),w.get('status','Roboczy'),w.get('due_date',''),w.get('content',''),w.get('notes',''),stored,original if stored else '',a,a))
+                curw=con.execute("INSERT INTO writing_projects(case_id,title,doc_type,status,due_date,content,notes,stored_name,original_name,created_by,updated_by,file_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",(cid,w.get('title','Projekt pisma'),w.get('doc_type','Pismo procesowe'),w.get('status','Roboczy'),w.get('due_date',''),w.get('content',''),w.get('notes',''),stored,original if stored else '',a,a,sha256_bytes(filedata) if stored else ''))
                 if oldid is not None: draft_id_map[int(oldid)]=curw.lastrowid
             for v in tables.get('draft_versions',[]):
                 try: oldpid=int(v.get('project_id') or 0); oldvid=int(v.get('id') or 0)
@@ -2182,7 +2182,7 @@ class CasesHTTPMixin:
                 prefix=f'draft_versions/{oldpid}/{oldvid}/'; matches=[n for n in z.namelist() if n.startswith(prefix) and not n.endswith('/')]
                 if matches:
                     filedata=z.read(matches[0]); vdir=DRAFTS_DIR/f'wersje_{newpid}'; vdir.mkdir(parents=True,exist_ok=True); vname=f"v{int(v.get('version_no') or 0):03d}_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{original}"; atomic_write_bytes(vdir/vname,filedata); vstored=f'wersje_{newpid}/{vname}'
-                con.execute("INSERT OR IGNORE INTO draft_versions(project_id,version_no,title,doc_type,status,due_date,content,notes,stored_name,original_name,change_note,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,COALESCE(?,CURRENT_TIMESTAMP))",(newpid,int(v.get('version_no') or 1),v.get('title',''),v.get('doc_type',''),v.get('status','Roboczy'),v.get('due_date',''),v.get('content',''),v.get('notes',''),vstored,original if vstored else '',v.get('change_note',''),a,v.get('created_at')))
+                con.execute("INSERT OR IGNORE INTO draft_versions(project_id,version_no,title,doc_type,status,due_date,content,notes,stored_name,original_name,change_note,created_by,created_at,file_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,COALESCE(?,CURRENT_TIMESTAMP),?)",(newpid,int(v.get('version_no') or 1),v.get('title',''),v.get('doc_type',''),v.get('status','Roboczy'),v.get('due_date',''),v.get('content',''),v.get('notes',''),vstored,original if vstored else '',v.get('change_note',''),a,v.get('created_at'),sha256_bytes(filedata) if vstored else ''))
             audit(con,cid,'case',cid,'Zaimportowano sprawę',files['package'][0],a)
         for doc_id in imported_index_ids:
             enqueue_document_index(doc_id)
