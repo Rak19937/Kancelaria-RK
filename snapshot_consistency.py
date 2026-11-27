@@ -15,33 +15,80 @@ MAX_ZIP = 512 * 1024**2
 MAX_MEMBERS = 25000
 
 
-def expected_files(con):
-    """References verified for the current schema; no guessing missing tables."""
-    def names(sql, prefix):
-        for row in con.execute(sql):
-            parts = [str(x) for x in row]
+def _columns(con, table):
+    return {r[1] for r in con.execute(f'PRAGMA table_info({table})')}
+
+
+def expected_file_records(con):
+    """Existing table references, including compatible legacy schemas."""
+    def records(table, sql, prefix, required):
+        cols=_columns(con,table)
+        if not cols: return
+        if not set(required)<=cols: raise RuntimeError('Nieobsługiwany schemat tabeli '+table)
+        for row in con.execute(sql.format(hash='file_hash' if 'file_hash' in cols else "''")):
+            *parts,digest=row
+            parts=[str(x) for x in parts]
             for p in parts:
                 if not p or '\\' in p or ':' in p or p.startswith('/') or any(x in ('.','..','') for x in p.split('/')):
                     raise RuntimeError('Nieprawidłowa ścieżka w bazie snapshotu')
-            yield prefix + '/'.join(parts)
-    yield from names("SELECT 'sprawa_' || case_id,stored_name FROM documents WHERE stored_name<>''", 'dokumenty/')
-    yield from names("SELECT 'sprawa_' || d.case_id,v.stored_name FROM document_versions v JOIN documents d ON d.id=v.document_id WHERE v.stored_name<>''", 'dokumenty/')
-    yield from names("SELECT stored_name FROM writing_projects WHERE stored_name<>''", 'projekty_pism/')
-    yield from names("SELECT stored_name FROM draft_versions WHERE stored_name<>''", 'projekty_pism/')
-    yield from names("SELECT stored_name FROM dev3_vault_files WHERE stored_name<>''", 'dokumenty/_vault/')
-    # Approved/discarded inbox records can outlive their staging file.
-    yield from names("SELECT stored_name FROM inbox_items WHERE status='pending' AND stored_name<>''", 'dokumenty/_inbox/')
+            yield prefix+'/'.join(parts),str(digest or '').lower()
+    yield from records('documents',"SELECT 'sprawa_' || case_id,stored_name,{hash} FROM documents WHERE stored_name<>''",'dokumenty/',('case_id','stored_name'))
+    yield from records('document_versions',"SELECT 'sprawa_' || d.case_id,v.stored_name,"+('v.file_hash' if 'file_hash' in _columns(con,'document_versions') else "''")+" FROM document_versions v JOIN documents d ON d.id=v.document_id WHERE v.stored_name<>''",'dokumenty/',('document_id','stored_name'))
+    # Draft and vault metadata hashes are not necessarily hashes of stored bytes.
+    yield from records('writing_projects',"SELECT stored_name,'' FROM writing_projects WHERE stored_name<>''",'projekty_pism/',('stored_name',))
+    yield from records('draft_versions',"SELECT stored_name,'' FROM draft_versions WHERE stored_name<>''",'projekty_pism/',('stored_name',))
+    yield from records('dev3_vault_files',"SELECT stored_name,'' FROM dev3_vault_files WHERE stored_name<>''",'dokumenty/_vault/',('stored_name',))
+    yield from records('inbox_items',"SELECT stored_name,{hash} FROM inbox_items WHERE status='pending' AND stored_name<>''",'dokumenty/_inbox/',('stored_name','status'))
 
 
-def verify_restorable_database(db_path, archive_names):
+    if _columns(con,'recycle_bin'):
+        for row in con.execute("SELECT payload_json FROM recycle_bin WHERE entity_type='document'"):
+            item=json.loads(row[0]); name=item.get('stored_name'); cid=item.get('case_id')
+            if name and cid:
+                if not str(cid).isdigit() or '\\' in name or ':' in name or any(x in ('.','..','') for x in name.split('/')):
+                    raise RuntimeError('Nieprawidłowa ścieżka dokumentu w koszu')
+                yield f'dokumenty/sprawa_{cid}/{name}',str(item.get('file_hash') or '').lower()
+
+
+def expected_files(con):
+    yield from (name for name,_ in expected_file_records(con))
+
+
+def verify_restorable_database(db_path, archive_names, hashes=None, *, max_schema=None):
     with contextlib.closing(sqlite3.connect(db_path)) as con:
+        if max_schema is not None and con.execute('PRAGMA user_version').fetchone()[0]>max_schema:
+            raise RuntimeError('Baza korzysta z nowszego schematu')
         if con.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
             raise RuntimeError('Snapshot: błąd integralności SQLite')
         if con.execute('PRAGMA foreign_key_check').fetchone() is not None:
             raise RuntimeError('Snapshot: naruszenie kluczy obcych')
-        missing=sorted(set(expected_files(con))-set(archive_names))
-        if missing:
-            raise RuntimeError(f'Niekompletny snapshot: brak {len(missing)} plików. Pierwszy: {missing[0]}')
+        records=list(expected_file_records(con))
+        missing=sorted({name for name,_ in records}-set(archive_names))
+        if missing: raise RuntimeError(f'Niekompletny snapshot: brak {len(missing)} plików. Pierwszy: {missing[0]}')
+        if hashes is not None:
+            for name,digest in records:
+                if digest and hashes.get(name)!=digest:
+                    raise RuntimeError('Niezgodna suma dokumentu z bazą: '+name)
+
+
+def sha256_file(path):
+    h=hashlib.sha256()
+    with Path(path).open('rb') as f:
+        for chunk in iter(lambda:f.read(1024*1024),b''): h.update(chunk)
+    return h.hexdigest()
+
+
+def inventory_hashes(db_path, docs, drafts):
+    files=_files(((Path(docs),'dokumenty'),(Path(drafts),'projekty_pism')))
+    return {'sprawnik.sqlite3':sha256_file(db_path), **{name:sha256_file(row[0]) for name,row in files.items()}}
+
+
+def verify_data_tree(db_path, docs, drafts, *, max_schema, expected=None):
+    hashes=inventory_hashes(db_path,docs,drafts)
+    if expected is not None and hashes != expected:
+        raise RuntimeError('Przygotowany stan zmienił się od chwili weryfikacji')
+    verify_restorable_database(db_path,hashes,hashes,max_schema=max_schema)
+    return hashes
 
 
 def _files(roots):
@@ -104,6 +151,7 @@ def capture_snapshot(*, db_path, data_dir, files_dir, drafts_dir, sqlite_backup,
                         for chunk in iter(lambda: src.read(1024*1024), b''):
                             h.update(chunk); dst.write(chunk)
                     hashes[name] = h.hexdigest()
+                verify_restorable_database(tmp, hashes, hashes, max_schema=schema_version)
                 if before != _files(roots):
                     raise RuntimeError('Dane zmieniły się podczas snapshotu. Ponów operację po zamknięciu edytorów.')
                 meta = {'format':'RK-KANCELARIA-DATA-SNAPSHOT', 'version':1,

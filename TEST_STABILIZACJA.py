@@ -32,7 +32,7 @@ class StabilitySmokeTests(unittest.TestCase):
         for marker in (
             'from rk_inbox import InboxMixin, ensure_inbox_schema',
             'from rk_core.schema import initialize_database',
-            'initialize_database(db, schema_version=SCHEMA_VERSION,',
+            'initialize_database(lambda: migration_connection(DB_PATH, DATA_DIR, SCHEMA_VERSION), schema_version=SCHEMA_VERSION,',
             'ensure_inbox_schema=ensure_inbox_schema',
             'if path == "/inbox/upload": return self.inbox_upload(fields, files)',
             'self.inbox_approve(', 'self.inbox_discard(',

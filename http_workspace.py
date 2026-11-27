@@ -171,17 +171,18 @@ class WorkspaceHTTPMixin:
 
 
     def trash_purge(self,trash_id,f):
+        from rk_core.file_transactions import document_transaction
         FILES_DIR = self.rk_runtime.FILES_DIR
         db = self.rk_runtime.db
         if not self.require_admin(): return
-        with db() as con:
+        with document_transaction(db, FILES_DIR) as (con, tx):
             tr=con.execute("SELECT * FROM recycle_bin WHERE id=?",(trash_id,)).fetchone()
             if tr:
                 if tr['entity_type']=='document':
                     try:
                         payload=json.loads(tr['payload_json']); stored=payload.get('stored_name'); cid=payload.get('case_id')
-                        if stored and cid: (FILES_DIR/f"sprawa_{cid}"/stored).unlink(missing_ok=True)
-                    except Exception: pass
+                        if stored and cid: tx.retire(FILES_DIR/f"sprawa_{cid}"/stored)
+                    except (ValueError,TypeError,KeyError): raise RuntimeError("Nieprawidłowy wpis dokumentu w koszu")
                 con.execute("DELETE FROM recycle_bin WHERE id=?",(trash_id,))
         self.redirect('/trash')
 

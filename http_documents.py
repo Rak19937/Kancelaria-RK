@@ -15,6 +15,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+from rk_core.file_transactions import document_transaction
 
 class DocumentsHTTPMixin:
     rk_required_services = ('BASE_DIR', 'DESKTOP_MODE', 'DOC_STATUSES', 'DOC_TYPES', 'DRAFTS_DIR', 'FILES_DIR', 'LOCAL_MODE', 'OCR_SETUP_SCRIPT', 'PLEADING_DOC_TYPES', '_change_value', 'atomic_write_bytes', 'audit', 'case_read_only', 'db', 'describe_changes', 'doc_workspace_panel', 'document_state', 'enqueue_document_index', 'extract_document_text', 'extract_explicit_deadline_suggestions', 'immutable_audit', 'layout', 'linked_records_panel', 'log_app_exception', 'move_to_trash', 'primary_signature_text', 'render_preview', 'row_get', 'save_document_file_version', 'serve_local_file', 'serve_pdf_page', 'serve_tiff_as_png')
@@ -130,7 +131,7 @@ class DocumentsHTTPMixin:
         if isinstance(attachment_files,tuple): attachment_files=[attachment_files]
         attachment_files=[x for x in attachment_files if x and x[0]]
         indexed_ids=[]
-        with db() as con:
+        with document_transaction(db, FILES_DIR) as (con, tx):
             d=con.execute("SELECT * FROM documents WHERE id=?",(did,)).fetchone()
             if not d: return self.send_error(404)
             if case_read_only(con,d['case_id']): return self.send_error(403,'Sprawa zakończona jest tylko do odczytu.')
@@ -164,7 +165,7 @@ class DocumentsHTTPMixin:
             if newdata is not None:
                 oldstored=stored
                 newstored=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{original}"
-                atomic_write_bytes(folder/newstored,newdata); stored=newstored
+                tx.write(folder/newstored,newdata); stored=newstored
             try: linked=int(f.get('linked_task_id') or 0) or None
             except Exception: linked=None
             if linked and not con.execute('SELECT 1 FROM tasks WHERE id=? AND case_id=?',(linked,cid)).fetchone(): linked=None
@@ -184,15 +185,14 @@ class DocumentsHTTPMixin:
                 details=(details+'\n'+f"• Powiązane zadanie / termin: {_change_value(old_t['title'] if old_t else '—')} → {_change_value(new_t['title'] if new_t else '—')}").strip()
             if newdata is not None:
                 details=(details+'\n'+f"• Plik: {_change_value(d['original_name'])} → {_change_value(original)}").strip()
-                save_document_file_version(con,did,a)
+                save_document_file_version(con,did,a,tx=tx)
             con.execute("UPDATE documents SET doc_date=?,received_date=?,delivered_date=?,doc_type=?,doc_status=?,title=?,description=?,sender=?,document_author=?,tags=?,linked_task_id=?,stored_name=?,original_name=?,updated_by=? WHERE id=?",
                         (new_values['doc_date'],new_values['received_date'],new_values['delivered_date'],new_values['doc_type'],new_values['doc_status'],title,new_values['description'],new_values['sender'],new_values['document_author'],new_values['tags'],linked,stored,original,a,did))
             if newdata is not None:
                 con.execute("UPDATE documents SET file_hash=?,extracted_text='',indexed_at='',ocr_status='kolejka' WHERE id=?",(sha256_bytes(newdata),did))
                 indexed_ids.append(did)
                 if oldstored:
-                    try: (folder/oldstored).unlink(missing_ok=True)
-                    except Exception: pass
+                    tx.retire(folder/oldstored)
             else:
                 try:
                     cur=con.execute('SELECT * FROM documents WHERE id=?',(did,)).fetchone(); con.execute('DELETE FROM document_fts WHERE document_id=?',(did,)); con.execute('INSERT INTO document_fts(document_id,case_id,title,filename,body) VALUES(?,?,?,?,?)',(did,cid,cur['title'],cur['original_name'],cur['extracted_text']))
@@ -202,7 +202,7 @@ class DocumentsHTTPMixin:
             for offset,item in enumerate(attachment_files):
                 aname=safe_filename(item[0]); adata=item[1]
                 astored=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{aname}"
-                atomic_write_bytes(folder/astored,adata)
+                tx.write(folder/astored,adata)
                 atitle=Path(aname).stem or f"Załącznik {next_order+offset}"
                 acur=con.execute('''INSERT INTO documents(case_id,doc_date,received_date,delivered_date,doc_type,doc_status,title,description,
                     sender,document_author,tags,linked_task_id,stored_name,original_name,parent_document_id,attachment_order,
@@ -229,16 +229,17 @@ class DocumentsHTTPMixin:
         enqueue_document_index = self.rk_runtime.enqueue_document_index
         save_document_file_version = self.rk_runtime.save_document_file_version
         author=self.current_author(f)
-        with db() as con:
+        with document_transaction(db, FILES_DIR) as (con, tx):
             d=con.execute('SELECT * FROM documents WHERE id=?',(did,)).fetchone()
             v=con.execute('SELECT * FROM document_versions WHERE id=? AND document_id=?',(vid,did)).fetchone()
             if not d or not v: return self.send_error(404)
             src=FILES_DIR/f"sprawa_{d['case_id']}"/v['stored_name']
             if not src.is_file(): return self.send_error(404,'Nie znaleziono pliku tej wersji.')
-            save_document_file_version(con,did,author)
+            save_document_file_version(con,did,author,tx=tx)
             restored_name=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{safe_filename(v['original_name'] or src.name)}"
             dst=FILES_DIR/f"sprawa_{d['case_id']}"/restored_name
-            shutil.copy2(src,dst)
+            tx.copy(src,dst)
+            if d['stored_name']: tx.retire(FILES_DIR/f"sprawa_{d['case_id']}"/d['stored_name'])
             con.execute("""UPDATE documents SET stored_name=?,original_name=?,file_hash=?,title=?,description=?,
                            extracted_text='',indexed_at='',ocr_status='kolejka',updated_by=? WHERE id=?""",
                         (restored_name,v['original_name'],v['file_hash'],v['title'],v['description'],author,did))
@@ -275,14 +276,14 @@ class DocumentsHTTPMixin:
                 return self.send_html(layout('Wykryto duplikat',body,'documents'),409)
             folder=FILES_DIR/f"sprawa_{cid}"; folder.mkdir(parents=True,exist_ok=True)
             stored=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{original}"
-            atomic_write_bytes(folder/stored,data)
 
         attachment_files=files.get('attachments[]',[]) if isinstance(files,dict) else []
         if isinstance(attachment_files,tuple):
             attachment_files=[attachment_files]
 
         indexed_ids=[]
-        with db() as con:
+        with document_transaction(db, FILES_DIR) as (con, tx):
+            if data is not None: tx.write(folder/stored,data)
             dtype=f.get('doc_type','Inne'); dstatus=f.get('doc_status','Aktywny')
             if parent_id: dtype='Załącznik'
             ddate=f.get('doc_date',''); rdate=f.get('received_date',''); delivered=f.get('delivered_date','')
@@ -311,7 +312,7 @@ class DocumentsHTTPMixin:
                         continue
                     aname=safe_filename(item[0]); adata=item[1]
                     astored=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{aname}"
-                    atomic_write_bytes(folder/astored,adata)
+                    tx.write(folder/astored,adata)
                     atitle=Path(aname).stem or f"Załącznik {order}"
                     acur=con.execute("""INSERT INTO documents(case_id,doc_date,received_date,delivered_date,doc_type,doc_status,title,description,
                                        sender,document_author,tags,linked_task_id,stored_name,original_name,parent_document_id,attachment_order,
@@ -503,9 +504,8 @@ class DocumentsHTTPMixin:
         original=safe_filename(uploaded[0] or d['original_name'] or 'dokument'); data=uploaded[1]
         if not data: return self.document_missing_page(d,'Wybrany plik jest pusty.')
         folder=FILES_DIR/f"sprawa_{d['case_id']}"; folder.mkdir(parents=True,exist_ok=True); display_name=(d['original_name'] if f.get('keep_original_name') and d['original_name'] else original); stored=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{original}"
-        try: atomic_write_bytes(folder/stored,data)
-        except Exception as exc: log_app_exception(f'/document/{did}/relocate',exc); return self.document_missing_page(d,f'Nie udało się zapisać pliku: {exc}')
-        with db() as con:
+        with document_transaction(db, FILES_DIR) as (con, tx):
+            tx.write(folder/stored,data)
             con.execute("UPDATE documents SET stored_name=?,original_name=?,file_hash=?,extracted_text='',indexed_at='',ocr_status='kolejka',updated_by=? WHERE id=?",(stored,display_name,sha256_bytes(data),a,did)); audit(con,d['case_id'],'document',did,'Przywrócono / wskazano plik dokumentu',display_name,a)
         enqueue_document_index(did); self.redirect(f'/document/{did}/open')
 
