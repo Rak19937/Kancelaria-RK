@@ -62,6 +62,8 @@ class DesktopRecoveryTests(unittest.TestCase):
             self.assertEqual(cp.returncode, 0, cp.stdout+'\n'+cp.stderr+'\n'+diagnostic)
             self.assertIn('RECOVERY SELF-TEST PASS', diagnostic)
             self.assertIn('verify restored document and quarantine', diagnostic)
+            for marker in ('OFFLINE RESCUE RKVAULT1 PASS','OFFLINE RESCUE RKENC1 PASS','OFFLINE ORDINARY RKVAULT1 PASS'):
+                self.assertIn(marker,diagnostic)
             self.assertEqual(list((root/'RK_KANCELARIA'/'Testy').glob('selftest_*')), [])
 
 

@@ -833,10 +833,42 @@ def schedule_backup_restore(backup_path: Path) -> tuple[bool,str]:
         log_event(f'Planowanie restore {backup_path}: {exc}','ERROR'); return False,str(exc)
 
 
+def full_snapshot_format(header: bytes) -> str:
+    """Recognize the two authenticated RK containers and a nonempty ZIP.
+
+    Classification is not authentication. Never downgrade an encrypted file
+    to plaintext after a password or integrity failure.
+    """
+    if header.startswith(VAULT_MAGIC):return 'RKVAULT1'
+    if header.startswith(b'RKENC1'):return 'RKENC1'
+    if header.startswith(b'PK\x03\x04'):return 'ZIP'
+    raise ValueError('Nieznany format pełnej kopii RK KANCELARIA.')
+
+
+def decode_full_snapshot(raw: bytes, secret: str, *, allow_plaintext=False) -> bytes:
+    kind=full_snapshot_format(raw[:8])
+    if kind=='ZIP':
+        if not allow_plaintext:
+            raise RuntimeError('Niezaszyfrowana kopia: wymagane osobne potwierdzenie zaufanego pochodzenia.')
+        return raw
+    if not secret:raise RuntimeError('Podaj hasło do zaszyfrowanej kopii.')
+    if kind=='RKVAULT1':
+        decoded=decrypt_vault(raw,secret)
+    else:
+        from cryptography.fernet import InvalidToken
+        try:decoded=decrypted_blob(raw,secret)
+        except (InvalidToken,ValueError) as exc:
+            raise ValueError('Niepoprawne hasło lub naruszona integralność kopii RKENC1.') from exc
+    if full_snapshot_format(decoded[:8])!='ZIP':
+        raise ValueError('Zaszyfrowany plik nie zawiera pełnego snapshotu ZIP.')
+    return decoded
+
+
 def offline_restore_snapshot(snapshot_path: Path, secret: str, *, allow_plaintext=False, supersede=False) -> str:
     """Explicit local restore without starting HTTP/OCR or opening the damaged DB.
     Caller must obtain user confirmation; encrypted snapshots are authenticated
-    by Fernet. A raw ZIP requires an explicit opt-in (hashes are not signatures).
+    by AES-GCM (RKVAULT1) or Fernet (RKENC1). A raw ZIP requires an explicit
+    opt-in (hashes are not signatures).
     """
     import rk_sync
     from rk_core.safe_paths import open_regular, checked
@@ -845,11 +877,7 @@ def offline_restore_snapshot(snapshot_path: Path, secret: str, *, allow_plaintex
     with open_regular(snapshot_path) as f:
         raw=f.read(720*1024*1024+1)
     if len(raw)>720*1024*1024:raise RuntimeError('Kopia przekracza limit rozmiaru.')
-    if raw.startswith(b'RKENC1'):
-        if not secret:raise RuntimeError('Podaj hasło do zaszyfrowanej kopii.')
-        raw=decrypted_blob(raw,secret)
-    elif not allow_plaintext:
-        raise RuntimeError('Niezaszyfrowana kopia: wymagane osobne potwierdzenie zaufanego pochodzenia.')
+    raw=decode_full_snapshot(raw,secret,allow_plaintext=allow_plaintext)
     rk_sync.acquire_app_lock(DATA_DIR,'offline_rescue')
     try:
         if supersede:

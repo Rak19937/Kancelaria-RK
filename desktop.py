@@ -250,7 +250,8 @@ def offline_recovery_dialog() -> int:
         if not path:return 1
         if not messagebox.askyesno('Przywrócenie danych','Zastąpić aktywną bazę i wszystkie dokumenty wybraną kopią? Zamknij inne instancje.',parent=root):return 1
         from rk_core.safe_paths import open_regular
-        with open_regular(Path(path)) as f:encrypted=f.read(6)==b'RKENC1'
+        with open_regular(Path(path)) as f:kind=app.full_snapshot_format(f.read(8))
+        encrypted=kind!='ZIP'
         secret='';allow_plaintext=False
         if encrypted:
             secret=simpledialog.askstring('Hasło backupu','Podaj hasło kopii:',show='*',parent=root)
@@ -303,32 +304,72 @@ def recovery_self_test() -> int:
             c.execute("INSERT INTO cases(id,title,subject) VALUES(1,'Synthetic recovery','Synthetic')")
             c.execute("INSERT INTO documents(case_id,title,stored_name,original_name,file_hash) VALUES(1,'Synthetic document','test.txt','test.txt',?)",(hashlib.sha256(original).hexdigest(),))
         verify_data_tree(app.DB_PATH,app.FILES_DIR,app.DRAFTS_DIR,max_schema=app.SCHEMA_VERSION)
-        record('create and authenticate encrypted full snapshot')
-        raw,_=app.create_data_snapshot_zip()
-        cipher=app.encrypted_blob(raw,'synthetic-password')
-        if app.decrypted_blob(cipher,'synthetic-password')!=raw:raise RuntimeError('Encrypted snapshot round-trip failed')
-        p=app.DATA_DIR/'test.rkenc';p.write_bytes(cipher)
-        record('simulate changed active data and damaged journal')
-        with app.db() as c:c.execute("UPDATE cases SET title='Changed before recovery' WHERE id=1")
-        changed=b'changed document before recovery';doc.write_bytes(changed)
-        (app.DATA_DIR/JOURNAL).write_bytes(b'broken journal')
-        record('perform offline rescue with explicit supersede')
-        app.offline_restore_snapshot(p,'synthetic-password',supersede=True)
-        record('verify restored document and quarantine')
-        if (app.DATA_DIR/JOURNAL).exists():raise RuntimeError('Recovery journal not retired')
-        runs=list((app.DATA_DIR/RESCUE_DIR).iterdir())
-        if len(runs)!=1:raise RuntimeError('Expected exactly one rescue run')
-        q=runs[0]/'quarantine'
-        if (q/JOURNAL).read_bytes()!=b'broken journal':raise RuntimeError('Original journal not preserved')
-        if (q/'dokumenty'/'sprawa_1'/'test.txt').read_bytes()!=changed:raise RuntimeError('Original document not quarantined')
-        if doc.read_bytes()!=original:raise RuntimeError('Restored document differs from snapshot')
-        verify_data_tree(app.DB_PATH,app.FILES_DIR,app.DRAFTS_DIR,max_schema=app.SCHEMA_VERSION)
-        with app.db() as c:
-            if c.execute('SELECT title FROM cases WHERE id=1').fetchone()[0]!='Synthetic recovery':
-                raise RuntimeError('Restored database differs from snapshot')
-        record('restart database and stop worker')
+        record('create actual automatic full daily backup')
+        password='synthetic-password'
+        old_key=os.environ.get('RK_BACKUP_KEY')
+        os.environ['RK_BACKUP_KEY']=password
+        try:status,location=app.ensure_full_daily_backup(refresh=True)
+        finally:
+            if old_key is None:os.environ.pop('RK_BACKUP_KEY',None)
+            else:os.environ['RK_BACKUP_KEY']=old_key
+        if status!='OK':raise RuntimeError('Automatic full backup failed: '+str(location))
+        standard=Path(location)
+        cipher=standard.read_bytes()
+        if app.full_snapshot_format(cipher[:8])!='RKVAULT1':raise RuntimeError('Unexpected automatic backup format')
+        raw=app.decrypt_vault(cipher,password)
+        if app.full_snapshot_format(raw[:8])!='ZIP':raise RuntimeError('Automatic backup is not a full ZIP')
+        legacy=app.DATA_DIR/'legacy-test.rkenc';legacy.write_bytes(app.encrypted_blob(raw,password))
+        plain=app.DATA_DIR/'plain-test.zip';plain.write_bytes(raw)
+        journal=app.DATA_DIR/JOURNAL
+        def verify_restored():
+            if journal.exists() or app.PENDING_RESTORE_MARKER.exists():raise RuntimeError('Recovery journal or pending marker not retired')
+            if doc.read_bytes()!=original:raise RuntimeError('Restored document differs from snapshot')
+            verify_data_tree(app.DB_PATH,app.FILES_DIR,app.DRAFTS_DIR,max_schema=app.SCHEMA_VERSION)
+            with app.db() as c:
+                if c.execute('SELECT title FROM cases WHERE id=1').fetchone()[0]!='Synthetic recovery':
+                    raise RuntimeError('Restored database differs from snapshot')
+        for kind,p in (('RKVAULT1',standard),('RKENC1',legacy)):
+            record('simulate changed active data and damaged journal: '+kind)
+            with app.db() as c:c.execute("UPDATE cases SET title='Changed before recovery' WHERE id=1")
+            changed=('changed document '+kind).encode('ascii');doc.write_bytes(changed)
+            journal.write_bytes(b'broken journal')
+            prior=set((app.DATA_DIR/RESCUE_DIR).glob('*'))
+            before=(app.DB_PATH.read_bytes(),doc.read_bytes(),journal.read_bytes())
+            def must_refuse(path,secret,allow_plaintext=False):
+                try:app.offline_restore_snapshot(path,secret,allow_plaintext=allow_plaintext,supersede=True)
+                except (ValueError,RuntimeError):pass
+                else:raise RuntimeError('Invalid snapshot was accepted: '+kind)
+                after=(app.DB_PATH.read_bytes(),doc.read_bytes(),journal.read_bytes())
+                if after!=before or set((app.DATA_DIR/RESCUE_DIR).glob('*'))!=prior or app.PENDING_RESTORE_MARKER.exists():
+                    raise RuntimeError('Rejected snapshot changed active data or recovery state')
+            record('reject missing password, wrong password, tampered ciphertext and unconfirmed ZIP: '+kind)
+            must_refuse(p,'',True)
+            must_refuse(p,'wrong-synthetic-password',True)
+            tampered=app.DATA_DIR/'tampered-test.rkenc'
+            damaged=bytearray(p.read_bytes());damaged[len(damaged)//2]^=1;tampered.write_bytes(damaged)
+            must_refuse(tampered,password,True)
+            must_refuse(plain,'')
+            record('perform offline rescue with explicit supersede: '+kind)
+            app.offline_restore_snapshot(p,password,supersede=True)
+            record('verify restored document and quarantine: '+kind)
+            verify_restored()
+            runs=set((app.DATA_DIR/RESCUE_DIR).iterdir())-prior
+            if len(runs)!=1:raise RuntimeError('Expected exactly one new rescue run')
+            q=runs.pop()/'quarantine'
+            if (q/JOURNAL).read_bytes()!=b'broken journal':raise RuntimeError('Original journal not preserved')
+            if (q/'dokumenty'/'sprawa_1'/'test.txt').read_bytes()!=changed:raise RuntimeError('Original document not quarantined')
+            record('restart database and stop worker: '+kind)
+            app.init_db()
+            if not app.stop_worker(15):raise RuntimeError('OCR worker did not stop after restore')
+            record('OFFLINE RESCUE '+kind+' PASS')
+        # Also exercise a healthy destination, without the supersede journal.
+        record('ordinary offline restore of actual RKVAULT1 backup')
+        with app.db() as c:c.execute("UPDATE cases SET title='Changed before ordinary restore' WHERE id=1")
+        app.offline_restore_snapshot(standard,password)
+        verify_restored()
         app.init_db()
-        if not app.stop_worker(15):raise RuntimeError('OCR worker did not stop after restore')
+        if not app.stop_worker(15):raise RuntimeError('OCR worker did not stop after ordinary restore')
+        record('OFFLINE ORDINARY RKVAULT1 PASS')
         result=0
     except Exception:
         record('RECOVERY SELF-TEST FAIL\n'+traceback.format_exc())
