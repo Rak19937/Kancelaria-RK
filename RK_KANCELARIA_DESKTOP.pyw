@@ -15,5 +15,18 @@ if "--sync-gui" in sys.argv:
     from rk_sync import main as sync_main
     raise SystemExit(sync_main(["--gui"]))
 
+if '--self-test' in sys.argv or '--self-test-recovery' in sys.argv:
+    from rk_core.selftest_diagnostics import record
+    import traceback
+    record('launcher entered')
+    try:
+        from desktop import main
+        result=main()
+        record(f'launcher exit code: {result}')
+    except Exception:
+        record('LAUNCHER FAIL\n'+traceback.format_exc())
+        result=1
+    raise SystemExit(result)
+
 from desktop import main
 raise SystemExit(main())

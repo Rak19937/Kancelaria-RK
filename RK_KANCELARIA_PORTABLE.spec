@@ -28,6 +28,9 @@ a = Analysis(
         'PySide6.QtWebEngineCore', 'PySide6.QtWebEngineWidgets',
         'PySide6.QtWebChannel', 'fitz', 'pypdf', 'openpyxl',
         'cryptography', 'tzdata', 'reportlab',
+        'cryptography.fernet', 'cryptography.hazmat.primitives.hashes',
+        'cryptography.hazmat.primitives.kdf.pbkdf2',
+        'tkinter', '_tkinter', 'rk_core.selftest_diagnostics',
     ],
     hookspath=[], hooksconfig={}, runtime_hooks=[], excludes=[], noarchive=False,
 )

@@ -72,10 +72,19 @@ jobs:
           foreach ($f in @('README_TRUE_PORTABLE.txt','LICENSE.txt','SYNCHRONIZUJ.bat','SYNCHRONIZUJ.vbs','ODZYSKAJ_DANE.bat','SPRAWDZ_POCHODZENIE.py')) {
             Copy-Item -LiteralPath $f -Destination "$out/$f" -Force
           }
-          $p = Start-Process -FilePath (Resolve-Path $exe).Path -ArgumentList '--self-test' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "EXE self-test: $($p.ExitCode)" }
-          $p = Start-Process -FilePath (Resolve-Path $exe).Path -ArgumentList '--self-test-recovery' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "EXE recovery self-test: $($p.ExitCode)" }
+          foreach ($test in @('--self-test','--self-test-recovery')) {
+            $env:RK_SELFTEST_LOG = Join-Path $env:RUNNER_TEMP ("rk" + $test + ".log")
+            Remove-Item -LiteralPath $env:RK_SELFTEST_LOG -ErrorAction SilentlyContinue
+            try {
+              $p = Start-Process -FilePath (Resolve-Path $exe).Path -ArgumentList $test -Wait -PassThru
+              if ($p.ExitCode -ne 0) { throw "EXE ${test}: $($p.ExitCode)" }
+              if (-not (Test-Path -LiteralPath $env:RK_SELFTEST_LOG)) { throw "Missing diagnostic log: $test" }
+              if ($test -eq '--self-test-recovery' -and -not (Select-String -LiteralPath $env:RK_SELFTEST_LOG -SimpleMatch 'RECOVERY SELF-TEST PASS' -Quiet)) { throw 'Missing recovery success marker' }
+            } finally {
+              if (Test-Path -LiteralPath $env:RK_SELFTEST_LOG) { Get-Content -LiteralPath $env:RK_SELFTEST_LOG -Encoding UTF8 }
+              Remove-Item Env:RK_SELFTEST_LOG -ErrorAction SilentlyContinue
+            }
+          }
           if ((Get-Item $exe).VersionInfo.ProductName -ne 'RK KANCELARIA') { throw 'Bad EXE metadata' }
           $root = (Resolve-Path $out).Path
           $items = Get-ChildItem $root -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]Data[\\/]' -and $_.Name -ne 'SHA256SUMS.txt' } | Sort-Object FullName

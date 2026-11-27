@@ -45,8 +45,14 @@ if '--self-test' in sys.argv or '--self-test-recovery' in sys.argv:
     _SELFTEST_DIR.mkdir(parents=True, exist_ok=False)
     os.environ['SPRAWNIK_DATA_DIR'] = str(_SELFTEST_DIR)
     test_db = _SELFTEST_DIR / 'sprawnik.sqlite3'
-    with sqlite3.connect(test_db) as con:
+    # sqlite3.Connection's context manager does NOT close the Windows handle.
+    con = sqlite3.connect(test_db)
+    try:
         con.execute('PRAGMA user_version=0')
+        con.commit()
+    finally:
+        con.close()
+    del con
 
 # Synchronizacja Installed <-> Portable jest wykonywana wyłącznie, gdy istnieje
 # para zapisana w .rk_sync_state.json albo gdy Portable widzi istniejącą bazę Installed.
@@ -260,27 +266,80 @@ def offline_recovery_dialog() -> int:
 
 
 def recovery_self_test() -> int:
-    """Headless frozen-EXE test, only inside the isolated self-test directory."""
-    from rk_core.sync_atomic import JOURNAL, RESCUE_DIR
+    """Headless frozen-EXE test with a real synthetic document and raw quarantine."""
+    from rk_core.selftest_diagnostics import record
+    result = 1
     try:
-        assert _SELFTEST_DIR is not None and app.DATA_DIR.resolve()==_SELFTEST_DIR.resolve()
-        import tkinter # confirm bundled dependency, do not open dialogs in CI
-        app.prepare_runtime();app.init_db();assert app.stop_worker(15)
+        record('check isolated test directory')
+        if _SELFTEST_DIR is None or app.DATA_DIR.resolve()!=_SELFTEST_DIR.resolve():
+            raise RuntimeError('Self-test data directory mismatch')
+        record('check recovery dependencies')
+        from cryptography.fernet import Fernet
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+        from rk_core.sync_atomic import JOURNAL, RESCUE_DIR
+        from rk_core.snapshot_consistency import verify_data_tree
+        from rk_core.files import durable_replace
+        import hashlib
+        if getattr(sys,'frozen',False) or os.name=='nt':
+            import tkinter  # check frozen dependency without opening a GUI
+        record('probe durable file and directory replacement')
+        src=app.DATA_DIR/'replace_probe_src'; dst=app.DATA_DIR/'replace_probe_dst'
+        src.write_bytes(b'new'); dst.write_bytes(b'old')
+        durable_replace(src,dst)
+        if dst.read_bytes()!=b'new' or src.exists():raise RuntimeError('File replacement probe failed')
+        dst.unlink()
+        src.mkdir();(src/'probe').write_bytes(b'new');durable_replace(src,dst)
+        if src.exists() or (dst/'probe').read_bytes()!=b'new':raise RuntimeError('Directory replacement probe failed')
+        shutil.rmtree(dst)
+        record('prepare and migrate database')
+        app.prepare_runtime();app.init_db()
+        if not app.stop_worker(15):raise RuntimeError('OCR worker did not stop')
+        record('seed synthetic case and document')
+        original=b'synthetic document before recovery'
+        folder=app.FILES_DIR/'sprawa_1';folder.mkdir(parents=True,exist_ok=True)
+        doc=folder/'test.txt';doc.write_bytes(original)
+        with app.db() as c:
+            c.execute("INSERT INTO cases(id,title,subject) VALUES(1,'Synthetic recovery','Synthetic')")
+            c.execute("INSERT INTO documents(case_id,title,stored_name,original_name,file_hash) VALUES(1,'Synthetic document','test.txt','test.txt',?)",(hashlib.sha256(original).hexdigest(),))
+        verify_data_tree(app.DB_PATH,app.FILES_DIR,app.DRAFTS_DIR,max_schema=app.SCHEMA_VERSION)
+        record('create and authenticate encrypted full snapshot')
         raw,_=app.create_data_snapshot_zip()
-        p=app.DATA_DIR/'test.rkenc';p.write_bytes(app.encrypted_blob(raw,'synthetic-password'))
+        cipher=app.encrypted_blob(raw,'synthetic-password')
+        if app.decrypted_blob(cipher,'synthetic-password')!=raw:raise RuntimeError('Encrypted snapshot round-trip failed')
+        p=app.DATA_DIR/'test.rkenc';p.write_bytes(cipher)
+        record('simulate changed active data and damaged journal')
+        with app.db() as c:c.execute("UPDATE cases SET title='Changed before recovery' WHERE id=1")
+        changed=b'changed document before recovery';doc.write_bytes(changed)
         (app.DATA_DIR/JOURNAL).write_bytes(b'broken journal')
+        record('perform offline rescue with explicit supersede')
         app.offline_restore_snapshot(p,'synthetic-password',supersede=True)
-        assert not (app.DATA_DIR/JOURNAL).exists()
-        runs=list((app.DATA_DIR/RESCUE_DIR).iterdir());assert len(runs)==1
-        assert (runs[0]/'quarantine'/JOURNAL).read_bytes()==b'broken journal'
-        app.init_db();assert app.stop_worker(15)
-        return 0
+        record('verify restored document and quarantine')
+        if (app.DATA_DIR/JOURNAL).exists():raise RuntimeError('Recovery journal not retired')
+        runs=list((app.DATA_DIR/RESCUE_DIR).iterdir())
+        if len(runs)!=1:raise RuntimeError('Expected exactly one rescue run')
+        q=runs[0]/'quarantine'
+        if (q/JOURNAL).read_bytes()!=b'broken journal':raise RuntimeError('Original journal not preserved')
+        if (q/'dokumenty'/'sprawa_1'/'test.txt').read_bytes()!=changed:raise RuntimeError('Original document not quarantined')
+        if doc.read_bytes()!=original:raise RuntimeError('Restored document differs from snapshot')
+        verify_data_tree(app.DB_PATH,app.FILES_DIR,app.DRAFTS_DIR,max_schema=app.SCHEMA_VERSION)
+        with app.db() as c:
+            if c.execute('SELECT title FROM cases WHERE id=1').fetchone()[0]!='Synthetic recovery':
+                raise RuntimeError('Restored database differs from snapshot')
+        record('restart database and stop worker')
+        app.init_db()
+        if not app.stop_worker(15):raise RuntimeError('OCR worker did not stop after restore')
+        result=0
     except Exception:
-        if sys.stderr is not None:traceback.print_exc()
-        return 1
+        record('RECOVERY SELF-TEST FAIL\n'+traceback.format_exc())
     finally:
-        app.stop_worker()
-        if _SELFTEST_DIR is not None:shutil.rmtree(_SELFTEST_DIR,ignore_errors=True)
+        try:
+            if not app.stop_worker(15):raise RuntimeError('OCR worker still active during cleanup')
+            if _SELFTEST_DIR is not None and _SELFTEST_DIR.exists():shutil.rmtree(_SELFTEST_DIR)
+        except Exception:
+            record('SELF-TEST CLEANUP FAIL\n'+traceback.format_exc());result=1
+    if result==0:record('RECOVERY SELF-TEST PASS')
+    return result
 
 
 def main() -> int:

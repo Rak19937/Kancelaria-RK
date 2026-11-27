@@ -138,6 +138,7 @@ def restore_from_backup(destination, backup, expected, managed_dirs):
         raise SyncRecoveryRequired('Dowiązanie w miejscu przywracania; dane nietknięte.')
     stage=destination/('.rk_rollback_'+uuid.uuid4().hex)
     stage.mkdir()
+    phase='prepare replacement stage'
     try:
         for name in ('sprawnik.sqlite3',*ALL_DIRS):
             src=backup/name; dst=stage/name
@@ -146,17 +147,24 @@ def restore_from_backup(destination, backup, expected, managed_dirs):
         if _state(stage)!=expected: raise SyncRecoveryRequired('Kopia rollback zmieniła się podczas kopiowania.')
         _verify_backup(backup,expected)
         db=destination/'sprawnik.sqlite3'
+        phase='quarantine SQLite sidecars'
         _quarantine_sidecars(db)
+        phase='replace active SQLite database'
         if expected['present']['db']:
             durable_replace(stage/'sprawnik.sqlite3',db);sync_parent(db)
         else: db.unlink(missing_ok=True);sync_parent(db)
         for dirname in managed_dirs:
+            phase='replace managed directory '+dirname
             target=destination/dirname
             if _link(target): raise SyncRecoveryRequired('Dowiązanie w miejscu przywracania.')
             if target.exists():shutil.rmtree(target)
             if expected['present'][dirname]:durable_replace(stage/dirname,target)
             sync_parent(target)
+        phase='verify restored live state'
         if _state(destination)!=expected: raise SyncRecoveryRequired('Odtworzony stan nie odpowiada kopii awaryjnej.')
+    except Exception as exc:
+        exc.add_note('Recovery phase: '+phase)
+        raise
     finally: shutil.rmtree(stage,ignore_errors=True)
 
 
