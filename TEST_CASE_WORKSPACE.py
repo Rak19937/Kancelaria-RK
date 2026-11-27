@@ -55,6 +55,7 @@ def main() -> int:
         assert app.money_to_cents('27 500,57') == 2_750_057
         assert '27 500,57' in app.fmt_money(2_750_057)
         print(f'OK: CASE WORKSPACE schema {app.SCHEMA_VERSION}, kwoty, wersje dokumentów i snapshot')
+        assert app.stop_worker(timeout=15), "OCR worker did not stop"
     return 0
 
 
