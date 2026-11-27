@@ -11,10 +11,14 @@ class LeaseBusy(RuntimeError): pass
 
 class DataLease:
     def __init__(self, directory):
+        from rk_core.safe_paths import checked_chain
+        checked_chain(directory,missing=True)
         self.directory=Path(directory).resolve(); self.handle=None
     def acquire(self):
         self.directory.mkdir(parents=True,exist_ok=True)
-        f=(self.directory/'.rk_data_lease').open('a+b')
+        from rk_core.safe_paths import checked_chain
+        lock=self.directory/'.rk_data_lease';checked_chain(lock,missing=True)
+        f=lock.open('a+b')
         try:
             if os.name=='nt':
                 import msvcrt

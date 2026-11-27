@@ -40,6 +40,7 @@ from typing import Iterable
 from rk_paths import installed_data_dir, resolve_runtime_paths
 from rk_core.schema_version import SCHEMA_VERSION as CURRENT_SCHEMA_VERSION
 from rk_core.sync_atomic import commit_staged,pending_sync_journal,SyncRecoveryRequired
+from rk_core.files import durable_replace
 
 SCHEMA_VERSION = CURRENT_SCHEMA_VERSION
 SYNC_FORMAT = 2
@@ -82,7 +83,9 @@ class SyncResult:
 
 
 def _norm_path(path: str | Path) -> Path:
-    return Path(path).expanduser().resolve()
+    from rk_core.safe_paths import checked_chain
+    p=Path(path).expanduser();checked_chain(p,missing=True)
+    return p.resolve()
 
 
 def portable_data_dir(base_dir: str | Path | None = None) -> Path:
@@ -219,7 +222,7 @@ def _sqlite_backup(src: Path, dst: Path) -> None:
         ok, why = _sqlite_integrity(tmp)
         if not ok:
             raise SyncError(f"Kopia SQLite nie przeszła kontroli integralności: {why}")
-        os.replace(tmp, dst)
+        durable_replace(tmp, dst)
     finally:
         try:
             tmp.unlink(missing_ok=True)
@@ -353,7 +356,7 @@ def write_state(data_dir: str | Path, pair_id: str, fingerprint: str, peer: str 
     }
     tmp = p.with_name(p.name + ".tmp")
     tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, p)
+    durable_replace(tmp, p)
 
 
 def _common_baseline(a: dict, b: dict) -> tuple[str | None, str]:
@@ -381,8 +384,8 @@ def _local_settings(db_path: Path) -> dict[str, str]:
             return {str(k): str(v) for k, v in con.execute(q, tuple(sorted(LOCAL_SETTING_KEYS)))}
         finally:
             con.close()
-    except Exception:
-        return {}
+    except Exception as exc:
+        raise SyncError('Nie odczytano lokalnych ustawień; synchronizacja przerwana.') from exc
 
 
 def _apply_local_settings(db_path: Path, values: dict[str, str]) -> None:
@@ -454,16 +457,16 @@ def backup_destination(data_dir: Path, label: str) -> Path:
 def _replace_dir(staged: Path, destination: Path) -> None:
     old = destination.with_name(destination.name + ".old_sync_" + uuid.uuid4().hex[:8])
     if destination.exists():
-        os.replace(destination, old)
+        durable_replace(destination, old)
     try:
-        os.replace(staged, destination)
+        durable_replace(staged, destination)
         if old.exists():
             shutil.rmtree(old, ignore_errors=True)
     except Exception:
         if destination.exists():
             shutil.rmtree(destination, ignore_errors=True)
         if old.exists():
-            os.replace(old, destination)
+            durable_replace(old, destination)
         raise
 
 
@@ -472,7 +475,7 @@ def copy_full_state(source: Path, destination: Path, label: str) -> Path:
         return _copy_full_state_locked(source,destination,label)
 
 
-def _copy_full_state_locked(source: Path, destination: Path, label: str) -> Path:
+def _copy_full_state_locked(source: Path, destination: Path, label: str, *, local_from_source=False) -> Path:
     """Replace the full state with automatic rollback on caught errors."""
     source=_norm_path(source);destination=_norm_path(destination)
     if source==destination:raise SyncError('Źródło i cel to ten sam katalog.')
@@ -498,7 +501,7 @@ def _copy_full_state_locked(source: Path, destination: Path, label: str) -> Path
     if src_ver>SCHEMA_VERSION:raise SyncError(f'Źródłowy schemat {src_ver} jest nowszy niż {SCHEMA_VERSION}.')
     destination.mkdir(parents=True,exist_ok=True)
     backup=backup_destination(destination,label)
-    settings=_local_settings(destination/'sprawnik.sqlite3')
+    settings=_local_settings(src_db if local_from_source else destination/'sprawnik.sqlite3')
     stage=destination/('.sync_stage_'+uuid.uuid4().hex)
     stage.mkdir(parents=True,exist_ok=False)
     try:

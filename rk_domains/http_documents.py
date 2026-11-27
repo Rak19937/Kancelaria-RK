@@ -607,6 +607,7 @@ class DocumentsHTTPMixin:
         document_state = self.rk_runtime.document_state
         serve_pdf_page = self.rk_runtime.serve_pdf_page
         serve_tiff_as_png = self.rk_runtime.serve_tiff_as_png
+        verified_data=None
         if kind=='document':
             with db() as con: d=con.execute('SELECT * FROM documents WHERE id=?',(rid,)).fetchone()
             if not d:return self.send_error(404)
@@ -614,12 +615,13 @@ class DocumentsHTTPMixin:
             if state!='ok':return self.send_error(404)
             name=d['original_name'] or p.name
         elif kind=='draft':
-            with db() as con: d=con.execute('SELECT stored_name,original_name FROM writing_projects WHERE id=?',(rid,)).fetchone()
+            with db() as con: d=con.execute('SELECT stored_name,original_name,file_hash FROM writing_projects WHERE id=?',(rid,)).fetchone()
             if not d or not d['stored_name']:return self.send_error(404)
             stored=d['stored_name']
             if Path(stored).name!=stored:return self.send_error(404)
-            p=(DRAFTS_DIR/stored).resolve()
-            if p.parent!=DRAFTS_DIR.resolve() or not p.is_file():return self.send_error(404)
+            from rk_core.recovery23 import verified_draft_bytes
+            p=DRAFTS_DIR/stored
+            verified_data=verified_draft_bytes(DRAFTS_DIR,stored,d['file_hash'])
             name=d['original_name'] or p.name
         elif kind=='inbox':
             with db() as con: d=con.execute('SELECT stored_name,original_name,status FROM inbox_items WHERE id=?',(rid,)).fetchone()
@@ -633,9 +635,9 @@ class DocumentsHTTPMixin:
         else:return self.send_error(404)
         ext=Path(name).suffix.lower()
         if part=='page' and ext=='.pdf' and page_no:
-            return serve_pdf_page(self,p,page_no)
+            return serve_pdf_page(self,p,page_no,verified_data=verified_data) if verified_data is not None else serve_pdf_page(self,p,page_no)
         if part=='image' and ext in {'.tif','.tiff'}:
-            return serve_tiff_as_png(self,p)
+            return serve_tiff_as_png(self,p,verified_data=verified_data) if verified_data is not None else serve_tiff_as_png(self,p)
         return self.send_error(404)
 
 

@@ -81,12 +81,12 @@ from pathlib import Path
 from unittest.mock import patch
 from rk_core import sync_atomic as s
 from rk_core.data_lease import DataLease
-live,stage=map(Path,sys.argv[1:]); real=os.replace
+live,stage=map(Path,sys.argv[1:]); real=s.durable_replace
 
 def stop(src,dst):
     real(src,dst)
     if Path(dst)==live/'sprawnik.sqlite3':os._exit(73)
-with DataLease(live),patch.object(s.os,'replace',side_effect=stop):s.rescue_full_state(live,stage)
+with DataLease(live),patch.object(s,'durable_replace',side_effect=stop):s.rescue_full_state(live,stage)
 """
         p=subprocess.run([sys.executable,'-c',code,str(self.live),str(self.stage)],cwd=ROOT,timeout=30)
         self.assertEqual(p.returncode,73);self.assertTrue((self.live/JOURNAL).is_file())
@@ -108,7 +108,7 @@ with DataLease(live),patch.object(s.os,'replace',side_effect=stop):s.rescue_full
         external=self.root/'outside.txt';external.write_text('confidential test')
         linked=self.stage/'dokumenty'/'linked.txt'
         try:os.link(external,linked)
-        except OSError as e:self.skipTest('Hardlink unavailable: '+str(e))
+        except OSError as e:self.fail('Hardlink required: '+str(e))
         before=set((self.live/'backup_synchronizacji').iterdir())
         with self.assertRaisesRegex(RuntimeError,'Dowiązanie'):rk_sync.copy_full_state(self.stage,self.live,'link')
         self.assertEqual(set((self.live/'backup_synchronizacji').iterdir()),before)
@@ -119,7 +119,7 @@ with DataLease(live),patch.object(s.os,'replace',side_effect=stop):s.rescue_full
         link=self.stage/'dokumenty'/'external'
         if os.name=='nt':
             p=subprocess.run(['cmd','/c','mklink','/J',str(link),str(external)],capture_output=True,timeout=15)
-            if p.returncode:self.skipTest('Windows junction unavailable')
+            if p.returncode:self.fail('Windows junction required')
         else:link.symlink_to(external,target_is_directory=True)
         try:
             with self.assertRaisesRegex(RuntimeError,'Dowiązanie'):rk_sync.copy_full_state(self.stage,self.live,'link')

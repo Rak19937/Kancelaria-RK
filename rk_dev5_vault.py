@@ -13,7 +13,8 @@ import uuid
 from pathlib import Path
 
 from rk_dev3_core import encrypt_vault, decrypt_vault
-from rk_core.files import atomic_write_bytes
+from rk_core.files import atomic_write_bytes, durable_replace, sync_parent
+from rk_core.safe_paths import checked_chain, open_regular
 from rk_dev4_core import vault_file_path, action_log
 
 _LOCK=threading.RLock()
@@ -40,9 +41,10 @@ def _recover_one(db,files_dir:Path, row):
     op=row['op_id']; name=row['stored_name']; status=row['state']; kind=row['kind']
     target=vault_file_path(files_dir,name)
     saved=_backup(files_dir,op)
+    for p in (target,saved):checked_chain(p,missing=True)
     if status=='prepared':
         if saved.exists():
-            os.replace(saved,target)   # prior ciphertext takes precedence
+            durable_replace(saved,target)   # prior ciphertext takes precedence
         elif not target.is_file():
             raise RuntimeError('Brak pliku starego sejfu i jego kopii awaryjnej: '+op)
     elif status=='committed':
@@ -50,7 +52,7 @@ def _recover_one(db,files_dir:Path, row):
             raise RuntimeError('Brak nowego szyfrogramu po zatwierdzeniu zmiany: '+op)
         if kind=='delete' and target.exists():
             raise RuntimeError('Wykryto niezgodność: zatwierdzono usuwanie, ale plik wciąż istnieje: '+op)
-        saved.unlink(missing_ok=True)
+        saved.unlink(missing_ok=True);sync_parent(saved)
     else:raise RuntimeError('Nieznany stan journalu sejfu: '+op)
     with db() as con:
         con.execute('DELETE FROM dev5_vault_journal WHERE op_id=?',(op,))
@@ -76,7 +78,7 @@ def vault_change_safe(db,files_dir:Path,file_id:int,user_id:int,is_admin:bool,ki
             if not path.is_file():raise ValueError('Brak pliku sejfu na dysku')
             if con.execute('SELECT 1 FROM dev5_vault_journal WHERE stored_name=?',(name,)).fetchone():
                 raise RuntimeError('Niedokończona operacja na pliku sejfu; uruchom odzyskiwanie')
-            before=path.read_bytes()
+            with open_regular(path) as f:before=f.read()
             if kind=='rotate':
                 plain=decrypt_vault(before,old_password)
                 if hashlib.sha256(plain).hexdigest()!=row['digest_sha256']:
@@ -85,6 +87,7 @@ def vault_change_safe(db,files_dir:Path,file_id:int,user_id:int,is_admin:bool,ki
             else:after=b''
         op=uuid.uuid4().hex
         saved=_backup(files_dir,op)
+        if checked_chain(saved,missing=True) is not None:raise RuntimeError('Kolizja kopii sejfu.')
         # First persist journal entry. The existing encrypted file is still intact.
         with db() as con:
             con.execute('INSERT INTO dev5_vault_journal(op_id,stored_name,file_id,kind,state) VALUES(?,?,?,?,?)',
@@ -92,7 +95,7 @@ def vault_change_safe(db,files_dir:Path,file_id:int,user_id:int,is_admin:bool,ki
         try:
             # For rotate, retain the old ciphertext as a durable backup until
             # the SQLite action log and 'committed' state are committed.
-            os.replace(path,saved)
+            durable_replace(path,saved)
             if kind=='rotate':atomic_write_bytes(path,after)
             with db() as con:
                 current=con.execute('SELECT stored_name FROM dev3_vault_files WHERE id=?',(file_id,)).fetchone()
@@ -104,7 +107,9 @@ def vault_change_safe(db,files_dir:Path,file_id:int,user_id:int,is_admin:bool,ki
         except Exception:
             # If process stays alive, recover now. If power is lost, init_db
             # will find the prepared row and recover before serving requests.
-            _recover_one(db,files_dir,{'op_id':op,'stored_name':name,'state':'prepared','kind':kind})
+            with db() as con:persisted=con.execute('SELECT * FROM dev5_vault_journal WHERE op_id=?',(op,)).fetchone()
+            if persisted is None:raise RuntimeError('Brak dziennika sejfu po błędzie; dane wymagają sprawdzenia.')
+            _recover_one(db,files_dir,persisted)
             raise
         # Deleting the recovery ciphertext may fail; committed journal tells
         # startup recovery to finish cleanup. Never undo committed SQLite work.

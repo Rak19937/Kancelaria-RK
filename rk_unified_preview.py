@@ -60,7 +60,9 @@ def _notice(message: str) -> str:
 
 
 def _read_text(path: Path, limit: int=MAX_TEXT) -> str:
-    with path.open('rb') as f: raw=f.read(limit+1)
+    if isinstance(path,io.BytesIO):raw=path.read(limit+1)
+    else:
+        with path.open('rb') as f:raw=f.read(limit+1)
     clipped=len(raw)>limit
     raw=raw[:limit]
     for enc in ('utf-8-sig','cp1250','latin1'):
@@ -190,7 +192,9 @@ def _xlsx(path):
 
 
 def _rtf(path):
-    data=path.read_bytes()[:MAX_TEXT]
+    if isinstance(path,io.BytesIO):data=path.read(MAX_TEXT)
+    else:
+        with path.open('rb') as f:data=f.read(MAX_TEXT)
     # Minimalny i bezpieczny podgląd RTF. Nie interpretujemy aktywnych pól.
     content=data.decode('latin1',errors='replace')
     content=re.sub(r"\\'([0-9a-fA-F]{2})", lambda m: bytes.fromhex(m[1]).decode('cp1250','replace'),content)
@@ -205,7 +209,9 @@ def _rtf(path):
 def _eml(path):
     from email.parser import BytesParser
     from email.policy import default
-    with path.open('rb') as f: msg=BytesParser(policy=default).parse(f,headersonly=False)
+    if isinstance(path,io.BytesIO):msg=BytesParser(policy=default).parse(path,headersonly=False)
+    else:
+        with path.open('rb') as f:msg=BytesParser(policy=default).parse(f,headersonly=False)
     headings=''.join(f'<p><b>{esc(k)}:</b> {esc(str(msg.get(k,""))[:1000])}</p>' for k in ('From','To','Date','Subject'))
     body=msg.get_body(preferencelist=('plain',)) if msg.is_multipart() else msg
     text=''
@@ -223,7 +229,7 @@ def _zip_listing(path):
 
 def _pdf_html(path, base):
     import fitz
-    with fitz.open(str(path)) as doc: pages=len(doc)
+    with (fitz.open(stream=path.getvalue(),filetype='pdf') if isinstance(path,io.BytesIO) else fitz.open(str(path))) as doc:pages=len(doc)
     if not pages: return _notice('Plik PDF jest pusty.')
     base=_valid_local_url(base)
     script=("<script>(function(){let page=1,scale=1;const pages="+str(pages)+",base="+json.dumps(base)+";"
@@ -244,12 +250,13 @@ def _pdf_html(path, base):
             f"<img id='rkPvImage' src='{esc(base)}/1?zoom=1' style='max-width:100%;height:auto;box-shadow:0 3px 12px #999' alt='Podgląd PDF'></div>"+script)
 
 
-def render_preview(path: Path, filename: str, file_url: str, *, pdf_pages_base: str|None=None, image_url: str|None=None) -> str:
+def render_preview(path: Path, filename: str, file_url: str, *, pdf_pages_base: str|None=None, image_url: str|None=None, verified_data=None) -> str:
     """Zwraca bezpieczny panel HTML; nigdy nie zapisuje pliku ani nie zmienia bazy."""
     path=Path(path); ext=Path(filename or path.name).suffix.lower()
     url=_valid_local_url(file_url)
-    if not path.is_file(): return _panel(_notice('Nie znaleziono oryginalnego pliku.'))
-    size=path.stat().st_size
+    if verified_data is None and not path.is_file(): return _panel(_notice('Nie znaleziono oryginalnego pliku.'))
+    size=path.stat().st_size if verified_data is None else len(verified_data)
+    source=path if verified_data is None else io.BytesIO(verified_data)
     info=f'<div class="small muted">{esc(filename or path.name)} · {size/1024/1024:.2f} MB</div>'
     download=f'<p><a class="btn small" href="{esc(url)}?download=1">Pobierz oryginał</a></p>'
     if size==0: return _panel(info+_notice('Plik jest pusty.')+download)
@@ -272,17 +279,17 @@ def render_preview(path: Path, filename: str, file_url: str, *, pdf_pages_base: 
                      'Przeglądarka nie obsługuje odtwarzania tego formatu.</video>'
                      +_notice('Najlepsza zgodność: MP4 (H.264/AAC) i WebM. Inne kodeki mogą wymagać zewnętrznego odtwarzacza.'))
         elif ext=='.pdf':
-            content=_pdf_html(path,pdf_pages_base) if pdf_pages_base else _notice('Brak modułu renderowania PDF.')
-        elif ext=='.docx':content=_docx(path)
-        elif ext=='.odt':content=_odt(path)
-        elif ext=='.pptx':content=_pptx(path)
+            content=_pdf_html(source,pdf_pages_base) if pdf_pages_base else _notice('Brak modułu renderowania PDF.')
+        elif ext=='.docx':content=_docx(source)
+        elif ext=='.odt':content=_odt(source)
+        elif ext=='.pptx':content=_pptx(source)
         elif ext in {'.xlsx','.xlsm','.ods'}:
-            content=_ods(path) if ext=='.ods' else _xlsx(path)
-        elif ext=='.rtf':content=_rtf(path)
-        elif ext=='.eml':content=_eml(path)
-        elif ext=='.zip':content=_zip_listing(path)
+            content=_ods(source) if ext=='.ods' else _xlsx(source)
+        elif ext=='.rtf':content=_rtf(source)
+        elif ext=='.eml':content=_eml(source)
+        elif ext=='.zip':content=_zip_listing(source)
         elif ext in TEXT:
-            content='<pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:70vh;overflow:auto">'+esc(_read_text(path))+'</pre>'
+            content='<pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:70vh;overflow:auto">'+esc(_read_text(source))+'</pre>'
         else:
             content=_notice(f'Format {ext or "nieznany"} nie ma bezpiecznego podglądu wbudowanego. Możesz pobrać oryginał albo otworzyć go w programie systemowym.')
     except Exception as exc:
@@ -295,14 +302,14 @@ def _mime_for(filename: str) -> str:
     return MIME.get(ext) or mimetypes.guess_type(filename)[0] or 'application/octet-stream'
 
 
-def serve_local_file(handler, path: Path, filename: str, *, download: bool=False):
+def serve_local_file(handler, path: Path, filename: str, *, download: bool=False, verified_data=None):
     """Lokalne strumieniowanie z Range dla audio/wideo; nigdy nie renderuje HTML z pliku."""
     from urllib.parse import urlparse,parse_qs
     path=Path(path)
-    if not path.is_file(): return handler.send_error(404)
+    if verified_data is None and not path.is_file(): return handler.send_error(404)
     download = download or (parse_qs(urlparse(getattr(handler,'path','')).query).get('download',['0'])[0]=='1')
     name=Path(filename or path.name).name
-    size=path.stat().st_size
+    size=path.stat().st_size if verified_data is None else len(verified_data)
     ext=Path(name).suffix.lower()
     allowed_inline=(IMAGE_NATIVE | AUDIO | VIDEO | {'.pdf'})
     inline=ext in allowed_inline and not download
@@ -336,7 +343,8 @@ def serve_local_file(handler, path: Path, filename: str, *, download: bool=False
     handler.send_header('Cross-Origin-Resource-Policy','same-origin')
     handler.end_headers()
     try:
-        with path.open('rb') as f:
+        import io
+        with (path.open('rb') if verified_data is None else io.BytesIO(verified_data)) as f:
             f.seek(start)
             remaining=count
             while remaining>0:
@@ -347,14 +355,14 @@ def serve_local_file(handler, path: Path, filename: str, *, download: bool=False
     except (BrokenPipeError,ConnectionResetError,OSError):pass
 
 
-def serve_pdf_page(handler, path: Path, page_number:int):
-    if not path.is_file(): return handler.send_error(404)
+def serve_pdf_page(handler, path: Path, page_number:int, *, verified_data=None):
+    if verified_data is None and not path.is_file(): return handler.send_error(404)
     try:
         import fitz
         from urllib.parse import urlparse,parse_qs
         qs=parse_qs(urlparse(handler.path).query)
         zoom=float((qs.get('zoom') or ['1'])[0]); zoom=max(.6,min(2.4,zoom))
-        with fitz.open(str(path)) as pdf:
+        with (fitz.open(str(path)) if verified_data is None else fitz.open(stream=verified_data,filetype='pdf')) as pdf:
             if not (1<=page_number<=len(pdf)):return handler.send_error(404)
             page=pdf[page_number-1]
             scale=1.5*zoom
@@ -373,10 +381,10 @@ def serve_pdf_page(handler, path: Path, page_number:int):
     except (BrokenPipeError,ConnectionResetError,OSError):pass
 
 
-def serve_tiff_as_png(handler, path: Path):
+def serve_tiff_as_png(handler, path: Path, *, verified_data=None):
     try:
         from PIL import Image
-        with Image.open(path) as img:
+        with Image.open(path if verified_data is None else io.BytesIO(verified_data)) as img:
             if img.width*img.height>45_000_000:raise ValueError('Zbyt duży obraz')
             img.thumbnail((3500,3500))
             out=io.BytesIO()

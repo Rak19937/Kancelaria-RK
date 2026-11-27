@@ -32,16 +32,22 @@ def application_dir(module_file: str | Path) -> Path:
     return Path(module_file).resolve().parent
 
 
+def _managed_data_path(path):
+    from rk_core.safe_paths import checked_chain
+    path=Path(path).expanduser();checked_chain(path,missing=True)
+    return path.resolve()
+
+
 def installed_data_dir() -> Path:
     if os.name == "nt":
         root = os.getenv("LOCALAPPDATA") or os.getenv("APPDATA") or str(Path.home())
-        return (Path(root) / "RK_KANCELARIA" / "Dane").resolve()
+        return _managed_data_path(Path(root) / "RK_KANCELARIA" / "Dane")
     if sys.platform == "darwin":
-        return (Path.home() / "Library" / "Application Support" / "RK_KANCELARIA" / "Dane").resolve()
+        return _managed_data_path(Path.home() / "Library" / "Application Support" / "RK_KANCELARIA" / "Dane")
     xdg = os.getenv("XDG_DATA_HOME", "").strip()
     if xdg:
-        return (Path(xdg).expanduser() / "RK_KANCELARIA" / "Dane").resolve()
-    return (Path.home() / ".local" / "share" / "RK_KANCELARIA" / "Dane").resolve()
+        return _managed_data_path(Path(xdg).expanduser() / "RK_KANCELARIA" / "Dane")
+    return _managed_data_path(Path.home() / ".local" / "share" / "RK_KANCELARIA" / "Dane")
 
 
 def detect_mode(app_dir: Path) -> str:
@@ -101,9 +107,9 @@ def resolve_runtime_paths(module_file_or_dir: str | Path) -> RuntimePaths:
 
     explicit = os.getenv("SPRAWNIK_DATA_DIR", "").strip()
     if explicit:
-        data_dir = Path(explicit).expanduser().resolve()
+        data_dir = _managed_data_path(explicit)
     elif mode == "portable":
-        data_dir = (app_dir / "Data").resolve()
+        data_dir = _managed_data_path(app_dir / "Data")
     else:
         data_dir = installed_data_dir()
 

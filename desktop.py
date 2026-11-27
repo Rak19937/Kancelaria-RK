@@ -38,7 +38,7 @@ else:
 # nieistniejący katalog i powodować WinError 267). Test tworzy własny,
 # jednoznaczny katalog pod LOCALAPPDATA/RK_KANCELARIA/Testy.
 _SELFTEST_DIR = None
-if '--self-test' in sys.argv:
+if '--self-test' in sys.argv or '--self-test-recovery' in sys.argv:
     _root = Path(os.getenv('LOCALAPPDATA') or os.getenv('APPDATA') or str(Path.home())) / 'RK_KANCELARIA' / 'Testy'
     _root.mkdir(parents=True, exist_ok=True)
     _SELFTEST_DIR = _root / ('selftest_' + uuid.uuid4().hex)
@@ -225,21 +225,24 @@ def offline_recovery_dialog() -> int:
     import tkinter as tk
     from tkinter import filedialog, messagebox, simpledialog
     from rk_core.sync_atomic import pending_sync_journal, recover_interrupted
-    root=tk.Tk();root.withdraw()
+    root=tk.Tk();root.withdraw();supersede=False
     try:
-        if pending_sync_journal(app.DATA_DIR):
-            if not messagebox.askyesno('RK KANCELARIA – odzyskiwanie','Wykryto przerwaną operację. Dokończyć ją z zachowanej kopii? Zamknij wszystkie inne instancje.',parent=root):return 1
-            messagebox.showinfo('Recovery',recover_interrupted(app.DATA_DIR),parent=root);return 0
-        if app.PENDING_RESTORE_MARKER.exists():
-            if not messagebox.askyesno('RK KANCELARIA – odzyskiwanie','Dokończyć wcześniej przygotowane przywracanie? Dane mogą zostać zastąpione kopią.',parent=root):return 1
-            import rk_sync
-            rk_sync.acquire_app_lock(app.DATA_DIR,'offline_recovery')
-            try:msg=app.apply_pending_restore_if_any()
-            finally:rk_sync.release_app_lock(app.DATA_DIR)
-            messagebox.showinfo('Recovery',msg,parent=root);return 0
+        if pending_sync_journal(app.DATA_DIR) or app.PENDING_RESTORE_MARKER.exists():
+            if messagebox.askyesno('Recovery','Spróbować dokończyć poprzednią operację?',parent=root):
+                try:
+                    if pending_sync_journal(app.DATA_DIR):msg=recover_interrupted(app.DATA_DIR)
+                    else:
+                        import rk_sync
+                        rk_sync.acquire_app_lock(app.DATA_DIR,'offline_recovery')
+                        try:msg=app.apply_pending_restore_if_any()
+                        finally:rk_sync.release_app_lock(app.DATA_DIR)
+                    messagebox.showinfo('Recovery',msg,parent=root);return 0
+                except Exception as exc:messagebox.showerror('Nie dokończono operacji',str(exc),parent=root)
+            supersede=messagebox.askyesno('Awaryjne zastąpienie operacji','Zachować poprzednią operację oraz aktywne dane w kwarantannie i wybrać inny pełny snapshot?',parent=root)
+            if not supersede:return 1
         path=filedialog.askopenfilename(parent=root,title='Wybierz zaufaną pełną kopię RK KANCELARIA',filetypes=[('Kopie RK','*.rkenc *.zip'),('Wszystkie pliki','*.*')])
         if not path:return 1
-        if not messagebox.askyesno('Przywrócenie danych','Zastąpić aktywną bazę i wszystkie dokumenty wybraną kopią? Zamknij inne instancje. Stan bieżący zostanie zachowany w backupie lub kwarantannie.',parent=root):return 1
+        if not messagebox.askyesno('Przywrócenie danych','Zastąpić aktywną bazę i wszystkie dokumenty wybraną kopią? Zamknij inne instancje.',parent=root):return 1
         from rk_core.safe_paths import open_regular
         with open_regular(Path(path)) as f:encrypted=f.read(6)==b'RKENC1'
         secret='';allow_plaintext=False
@@ -249,14 +252,39 @@ def offline_recovery_dialog() -> int:
         else:
             allow_plaintext=messagebox.askyesno('Brak uwierzytelnienia kopii','ZIP bez szyfrowania nie dowodzi autentyczności. Czy potwierdzasz zaufane pochodzenie kopii?',parent=root)
             if not allow_plaintext:return 1
-        msg=app.offline_restore_snapshot(Path(path),secret,allow_plaintext=allow_plaintext)
+        msg=app.offline_restore_snapshot(Path(path),secret,allow_plaintext=allow_plaintext,supersede=supersede)
         messagebox.showinfo('Recovery',msg+'\nUruchom aplikację ponownie.',parent=root);return 0
     except Exception as exc:
         messagebox.showerror('Recovery przerwane',str(exc),parent=root);return 2
     finally:root.destroy()
 
 
+def recovery_self_test() -> int:
+    """Headless frozen-EXE test, only inside the isolated self-test directory."""
+    from rk_core.sync_atomic import JOURNAL, RESCUE_DIR
+    try:
+        assert _SELFTEST_DIR is not None and app.DATA_DIR.resolve()==_SELFTEST_DIR.resolve()
+        import tkinter # confirm bundled dependency, do not open dialogs in CI
+        app.prepare_runtime();app.init_db();assert app.stop_worker(15)
+        raw,_=app.create_data_snapshot_zip()
+        p=app.DATA_DIR/'test.rkenc';p.write_bytes(app.encrypted_blob(raw,'synthetic-password'))
+        (app.DATA_DIR/JOURNAL).write_bytes(b'broken journal')
+        app.offline_restore_snapshot(p,'synthetic-password',supersede=True)
+        assert not (app.DATA_DIR/JOURNAL).exists()
+        runs=list((app.DATA_DIR/RESCUE_DIR).iterdir());assert len(runs)==1
+        assert (runs[0]/'quarantine'/JOURNAL).read_bytes()==b'broken journal'
+        app.init_db();assert app.stop_worker(15)
+        return 0
+    except Exception:
+        if sys.stderr is not None:traceback.print_exc()
+        return 1
+    finally:
+        app.stop_worker()
+        if _SELFTEST_DIR is not None:shutil.rmtree(_SELFTEST_DIR,ignore_errors=True)
+
+
 def main() -> int:
+    if '--self-test-recovery' in sys.argv:return recovery_self_test()
     if '--self-test' in sys.argv: return self_test()
     if '--recover-snapshot' in sys.argv: return offline_recovery_dialog()
     # Pending restore has priority over automatic device sync.

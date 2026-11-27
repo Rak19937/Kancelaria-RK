@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""RK KANCELARIA 0.5.0-dev2.2 — Recovery and Integrity Hardening.
+"""RK KANCELARIA 0.5.0-dev2.4 — Recovery and Integrity Hardening.
 
 Czytelny widok sprawy dla laika, globalna linia czasu, kalendarz i alerty,
 relacje „co z czego wynika”, generowane podsumowania oraz lokalna biblioteka prawa.
@@ -11,6 +11,8 @@ from rk_domains.http_registry import DOMAIN_MIXINS
 from rk_core.helpers import (_easter_sunday, _is_non_working_endpoint, calculate_deadline, esc, find_pdf_font, fmt_date, fmt_money, money_input, money_to_cents, open_containing_folder, open_in_default_app, parse_tags, polish_statutory_holidays, safe_filename, sha256_bytes)
 from rk_core.runtime import RuntimeServices, validate_mixins
 from rk_core.data_guard import data_guard, guarded
+from rk_core.files import durable_replace
+from rk_core.recovery23 import marker_hash, stage_snapshot
 from rk_core.snapshot_consistency import capture_snapshot, verify_restorable_database, verify_data_tree, inventory_hashes
 from rk_domains.ocr.worker import queue_document, stop_worker
 
@@ -100,7 +102,7 @@ from rk_dev7_stability import (check_case_form, preflight_case_delete, verify_ba
 APP_NAME = "RK KANCELARIA"
 DESKTOP_MODE = os.getenv("RK_KANCELARIA_DESKTOP", "0").strip().lower() in {"1", "true", "yes", "tak"}
 APP_AUTHOR = "ROBERT KŁOSOWSKI"
-VERSION = "0.5.0-dev2.2"
+VERSION = "0.5.0-dev2.4"
 RK_UX6_20261108 = True
 RK_DEV7_STABILITY_20261110 = True
 RK_040_DEV5_STABILIZATION_20261108 = True
@@ -169,8 +171,10 @@ def _legacy_candidates() -> list[Path]:
 
     def add(path: Path):
         try:
+            from rk_core.safe_paths import checked_chain
+            checked_chain(path.expanduser(),missing=True)
             rp = path.expanduser().resolve()
-        except OSError:
+        except (OSError,RuntimeError):
             return
         key = str(rp).lower() if os.name == "nt" else str(rp)
         if key in seen or rp == DB_PATH:
@@ -369,9 +373,21 @@ def _backup_current_data_before_import() -> Path | None:
     return root
 
 
+def _check_pending_storage():
+    from rk_core.safe_paths import checked_chain, check_db_path, tree
+    checked_chain(PENDING_RESTORE_MARKER,missing=True)
+    for folder in (PENDING_RESTORE_DIR,PENDING_IMPORT_DOCS,PENDING_IMPORT_DRAFTS):
+        checked_chain(folder,missing=True);list(tree(folder))
+    check_db_path(PENDING_RESTORE_DB)
+    checked_chain(PENDING_RESTORE_DB.with_suffix('.sqlite3.tmp'),missing=True)
+
+
+@guarded
 def schedule_installed_import() -> tuple[bool, str]:
     """Przygotuj bezpieczny import Installed -> bieżący Portable. Podmiana bazy następuje po restarcie."""
     if PENDING_RESTORE_MARKER.exists(): return False,'Przywrócenie już zaplanowano.'
+    try:_check_pending_storage()
+    except Exception as exc:return False,str(exc)
     src = installed_import_source()
     if not src:
         return False, "Nie znaleziono osobnej bazy wersji Installed."
@@ -431,7 +447,7 @@ def _schedule_installed_import_locked(src_dir,src_db):
         if not ok:
             tmp.unlink(missing_ok=True)
             return False, f"Migawka importu nie przeszła kontroli SQLite: {why}"
-        os.replace(tmp, PENDING_RESTORE_DB)
+        durable_replace(tmp, PENDING_RESTORE_DB)
 
         for staging in (PENDING_IMPORT_DOCS, PENDING_IMPORT_DRAFTS):
             if staging.exists():
@@ -475,7 +491,7 @@ def _sqlite_backup(src: Path, dst: Path) -> None:
     finally:
         dst_con.close()
         src_con.close()
-    os.replace(tmp, dst)
+    durable_replace(tmp, dst)
 
 
 def migrate_legacy_data_if_needed() -> str:
@@ -500,10 +516,13 @@ def migrate_legacy_data_if_needed() -> str:
     candidates.sort(key=_db_score, reverse=True)
     source = candidates[0]
     try:
-        _sqlite_backup(source, DB_PATH)
-        src_docs = source.parent / "dokumenty"
-        if src_docs.is_dir():
-            shutil.copytree(src_docs, FILES_DIR, dirs_exist_ok=True, copy_function=shutil.copy2)
+        # Destination lease is held by startup. Source gets its own lease.
+        import rk_sync
+        from rk_core.safe_paths import checked_chain
+        checked_chain(source)
+        rk_sync.acquire_app_lock(source.parent,'legacy_import')
+        try:rk_sync._copy_full_state_locked(source.parent,DATA_DIR,'legacy_import',local_from_source=True)
+        finally:rk_sync.release_app_lock(source.parent)
         stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         msg = f"{stamp} | automatyczna migracja z: {source} -> {DB_PATH}"
         MIGRATION_LOG.write_text(msg + "\n", encoding="utf-8")
@@ -552,6 +571,7 @@ def prepare_runtime():
         for folder in (DATA_DIR, FILES_DIR, DRAFTS_DIR, OCR_TESSDATA_DIR):
             folder.mkdir(parents=True, exist_ok=True)
         # An explicitly supplied test/server data directory must not import real legacy data.
+        if not PENDING_RESTORE_MARKER.exists():recover_database_if_needed()
         if APP_MODE != 'custom' and not PENDING_RESTORE_MARKER.exists():
             MIGRATION_MESSAGE = migrate_legacy_data_if_needed()
             if MIGRATION_MESSAGE.startswith('BŁĄD'):
@@ -707,7 +727,7 @@ def log_event(message: str, level: str = "INFO") -> None:
             old = ERROR_LOG.with_suffix('.log.1')
             try: old.unlink(missing_ok=True)
             except OSError: pass
-            try: os.replace(ERROR_LOG, old)
+            try: durable_replace(ERROR_LOG, old)
             except OSError: pass
         with ERROR_LOG.open('a', encoding='utf-8') as f:
             f.write(f"[{datetime.now().isoformat(timespec='seconds')}] {level}: {message}\n")
@@ -716,6 +736,8 @@ def log_event(message: str, level: str = "INFO") -> None:
 
 
 def sqlite_integrity(path: Path) -> tuple[bool, str]:
+    from rk_core.safe_paths import check_db_path
+    check_db_path(path)
     if not path.exists(): return False, 'brak pliku'
     if not _looks_like_sqlite(path): return False, 'nieprawidłowy nagłówek SQLite'
     try:
@@ -738,60 +760,17 @@ def _backup_candidates_plain() -> list[Path]:
 
 
 def recover_database_if_needed() -> str:
-    """Zachowaj uszkodzoną bazę i odtwórz najnowszą poprawną kopię."""
-    DATA_DIR.mkdir(parents=True,exist_ok=True)
-    def restore_candidate(cand: Path) -> bool:
-        RECOVERY_DIR.mkdir(parents=True,exist_ok=True)
-        tmp=RECOVERY_DIR/f'.candidate_{uuid.uuid4().hex}.sqlite3'
-        try:
-            if cand.name.endswith('.rkenc'):
-                secret=backup_secret_standalone()
-                if not secret: return False
-                atomic_write_bytes(tmp,decrypted_blob(cand.read_bytes(),secret))
-            else:
-                ok,_=sqlite_integrity(cand)
-                if not ok: return False
-                _sqlite_backup(cand,tmp)
-            # A database-only backup is not a full recovery point. Refuse it
-            # if any current referenced document is absent or has changed.
-            verify_data_tree(tmp,FILES_DIR,DRAFTS_DIR,max_schema=SCHEMA_VERSION)
-            from rk_core.sync_atomic import _quarantine_sidecars
-            _quarantine_sidecars(DB_PATH)
-            os.replace(tmp,DB_PATH)
-            return True
-        except Exception as exc:
-            log_event(f'Recovery candidate {cand.name}: {exc}','ERROR'); return False
-        finally: tmp.unlink(missing_ok=True)
+    """Never roll back to a database-only backup without explicit operator consent."""
+    from rk_core.safe_paths import check_db_path, checked_chain, tree
+    check_db_path(DB_PATH)
     if DB_PATH.exists():
         ok,reason=sqlite_integrity(DB_PATH)
-        if ok: return ''
-        RECOVERY_DIR.mkdir(parents=True,exist_ok=True)
-        stamp=datetime.now().strftime('%Y%m%d_%H%M%S'); damaged=RECOVERY_DIR/f'sprawnik_uszkodzona_{stamp}.sqlite3'
-        try:
-            shutil.copy2(DB_PATH,damaged)
-            for suffix in ('-wal','-shm','-journal'):
-                side=Path(str(DB_PATH)+suffix)
-                if side.exists(): shutil.copy2(side,Path(str(damaged)+suffix))
-        except Exception as exc: raise RuntimeError('Nie udało się zachować uszkodzonej bazy; odzyskiwanie przerwano.') from exc
-        for cand in _backup_candidates_plain():
-            if restore_candidate(cand):
-                msg=f'Automatyczne recovery: {reason}; użyto {cand.name}; uszkodzoną kopię zachowano jako {damaged.name}'
-                log_event(msg,'WARNING'); return msg
-        raise RuntimeError(f'Baza danych jest uszkodzona ({reason}). Zachowano kopię w {RECOVERY_DIR}. Brak możliwego do odtworzenia backupu.')
-    for cand in _backup_candidates_plain():
-        if restore_candidate(cand):
-            msg=f'Odtworzono brakującą bazę z kopii {cand.name}'; log_event(msg,'WARNING'); return msg
-    # Pierwsze uruchomienie może legalnie nie mieć bazy. Jeżeli jednak katalog
-    # wygląda na wcześniej używany (znacznik wersji albo fizyczne dokumenty),
-    # nie twórz po cichu pustej bazy — użytkownik mógłby uznać, że dane zniknęły.
-    used_before=VERSION_MARKER.exists()
-    if not used_before and FILES_DIR.exists():
-        try: used_before=any(x.is_file() for x in FILES_DIR.rglob('*'))
-        except OSError: used_before=False
-    if used_before:
-        msg='Brakuje głównego pliku bazy danych, a katalog danych był wcześniej używany. Nie utworzono pustej bazy. Przywróć kopię bezpieczeństwa lub sprawdź katalog recovery.'
-        log_event(msg,'ERROR')
-        raise RuntimeError(msg)
+        if ok:return ''
+        raise RuntimeError('Uszkodzona baza: '+str(reason)+'. Użyj ODZYSKAJ_DANE.bat i pełnego snapshotu. Dane nietknięte.')
+    used=VERSION_MARKER.exists() or bool(_backup_candidates_plain())
+    for root in (FILES_DIR,DRAFTS_DIR):
+        used=used or any(p.is_file() for p,_ in tree(root))
+    if used:raise RuntimeError('Brak aktywnej bazy wcześniej używanej kancelarii. Użyj ODZYSKAJ_DANE.bat. Nie utworzono pustej bazy.')
     return ''
 
 @guarded
@@ -811,7 +790,7 @@ def create_shutdown_backup(retention: int = 30) -> tuple[str,str]:
             dest=CLOSE_BACKUPS_DIR/f'rk_kancelaria_close_{stamp}.sqlite3.rkenc'
             atomic_write_bytes(dest,encrypted_blob(plain.read_bytes(),secret)); plain.unlink(missing_ok=True)
         else:
-            dest=CLOSE_BACKUPS_DIR/f'rk_kancelaria_close_{stamp}.sqlite3'; os.replace(plain,dest)
+            dest=CLOSE_BACKUPS_DIR/f'rk_kancelaria_close_{stamp}.sqlite3'; durable_replace(plain,dest)
         files=sorted(list(CLOSE_BACKUPS_DIR.glob('rk_kancelaria_close_*.sqlite3'))+list(CLOSE_BACKUPS_DIR.glob('rk_kancelaria_close_*.sqlite3.rkenc')),key=lambda x:x.stat().st_mtime,reverse=True)
         for old in files[max(2,int(retention)):]:
             try: old.unlink()
@@ -831,10 +810,14 @@ def _allowed_backup_by_token(token: str) -> Path | None:
     return None
 
 
+@guarded
 def schedule_backup_restore(backup_path: Path) -> tuple[bool,str]:
     if PENDING_RESTORE_MARKER.exists(): return False,"Przywrócenie już zaplanowano."
     try:
-        PENDING_RESTORE_DIR.mkdir(parents=True,exist_ok=True); raw=backup_path.read_bytes()
+        _check_pending_storage()
+        from rk_core.safe_paths import open_regular
+        PENDING_RESTORE_DIR.mkdir(parents=True,exist_ok=True)
+        with open_regular(backup_path) as f:raw=f.read()
         if backup_path.name.endswith('.rkenc'):
             with db() as con: secret=backup_secret(con)
             if not secret: return False,'Backup jest zaszyfrowany, ale bieżący klucz nie jest dostępny.'
@@ -843,14 +826,14 @@ def schedule_backup_restore(backup_path: Path) -> tuple[bool,str]:
         ok,why=sqlite_integrity(tmp)
         if not ok: tmp.unlink(missing_ok=True); return False,f'Wybrana kopia nie przeszła kontroli SQLite: {why}'
         hashes=verify_data_tree(tmp,FILES_DIR,DRAFTS_DIR,max_schema=SCHEMA_VERSION)
-        os.replace(tmp,PENDING_RESTORE_DB)
+        durable_replace(tmp,PENDING_RESTORE_DB)
         atomic_write_bytes(PENDING_RESTORE_MARKER,json.dumps({'source':backup_path.name,'scheduled_at':datetime.now().isoformat(timespec='seconds'),'staged_hashes':hashes},ensure_ascii=False).encode('utf-8'))
         return True,'Kopia została zweryfikowana. Zostanie przywrócona przy następnym uruchomieniu RK KANCELARIA.'
     except Exception as exc:
         log_event(f'Planowanie restore {backup_path}: {exc}','ERROR'); return False,str(exc)
 
 
-def offline_restore_snapshot(snapshot_path: Path, secret: str, *, allow_plaintext=False) -> str:
+def offline_restore_snapshot(snapshot_path: Path, secret: str, *, allow_plaintext=False, supersede=False) -> str:
     """Explicit local restore without starting HTTP/OCR or opening the damaged DB.
     Caller must obtain user confirmation; encrypted snapshots are authenticated
     by Fernet. A raw ZIP requires an explicit opt-in (hashes are not signatures).
@@ -869,6 +852,22 @@ def offline_restore_snapshot(snapshot_path: Path, secret: str, *, allow_plaintex
         raise RuntimeError('Niezaszyfrowana kopia: wymagane osobne potwierdzenie zaufanego pochodzenia.')
     rk_sync.acquire_app_lock(DATA_DIR,'offline_rescue')
     try:
+        if supersede:
+            # Explicit alternate recovery; never overwrite pending staging in place.
+            from rk_core.sync_atomic import rescue_full_state
+            from rk_core.safe_paths import checked_chain
+            checked_chain(DATA_DIR)
+            if DB_PATH.exists() and sqlite_integrity(DB_PATH)[0]:
+                from rk_core.db_identity import APPLICATION_ID
+                with contextlib.closing(sqlite3.connect(DB_PATH.resolve().as_uri()+'?mode=ro',uri=True)) as c:
+                    version=c.execute('PRAGMA user_version').fetchone()[0]; ident=c.execute('PRAGMA application_id').fetchone()[0]
+                if version>SCHEMA_VERSION or ident not in (0,APPLICATION_ID):raise RuntimeError('Odmowa zastąpienia nowszej lub obcej bazy.')
+            if not (pending_sync_journal(DATA_DIR) or PENDING_RESTORE_MARKER.exists()):
+                raise RuntimeError('Brak wcześniejszej operacji do zastąpienia.')
+            with tempfile.TemporaryDirectory(prefix='.rk_emergency_',dir=DATA_DIR) as td:
+                stage=Path(td);stage_snapshot(raw,stage,SCHEMA_VERSION)
+                run=rescue_full_state(DATA_DIR,stage,supersede=True)
+            return 'Przywrócono pełny snapshot; poprzedni dziennik i dane w kwarantannie: '+str(run)
         if pending_sync_journal(DATA_DIR):raise RuntimeError('Najpierw dokończ poprzednią operację recovery.')
         for folder in (DATA_DIR,FILES_DIR,DRAFTS_DIR,PENDING_RESTORE_DIR):
             checked(folder,missing=True);folder.mkdir(parents=True,exist_ok=True)
@@ -888,14 +887,22 @@ def apply_pending_restore_if_any() -> str:
     replacement; on exception the original state is restored. Power loss
     leaves a recovery journal that prevents unsafe startup.
     """
+    from rk_core.safe_paths import checked_chain, check_db_path
+    checked_chain(PENDING_RESTORE_MARKER,missing=True)
     if not PENDING_RESTORE_MARKER.exists():
         return ''
+    check_db_path(PENDING_RESTORE_DB)
+    for folder in (PENDING_IMPORT_DOCS,PENDING_IMPORT_DRAFTS):
+        checked_chain(folder,missing=True)
     if not PENDING_RESTORE_DB.exists():
         raise RuntimeError("Brak przygotowanej bazy. Dane pozostawiono bez zmian.")
     if pending_sync_journal(DATA_DIR):
         raise RuntimeError('Wykryto niedokończoną synchronizację. Przywróć jej kopię przed uruchomieniem RK KANCELARIA.')
     try:
-        meta=json.loads(PENDING_RESTORE_MARKER.read_text(encoding='utf-8'))
+        from rk_core.safe_paths import open_regular
+        with open_regular(PENDING_RESTORE_MARKER) as f:raw_marker=f.read(32*1024*1024+1)
+        if len(raw_marker)>32*1024*1024:raise RuntimeError('Znacznik przekracza limit')
+        meta=json.loads(raw_marker)
         if not isinstance(meta,dict):raise ValueError('Nieprawidłowy znacznik przywracania.')
     except Exception as exc:
         raise RuntimeError('Nie można odczytać znacznika przywracania. Dane pozostawiono bez zmian.') from exc
@@ -908,6 +915,9 @@ def apply_pending_restore_if_any() -> str:
     if full and (not PENDING_IMPORT_DOCS.is_dir() or not PENDING_IMPORT_DRAFTS.is_dir()):
         raise RuntimeError('Niekompletny snapshot: brak przygotowanych dokumentów lub projektów. Dane nietknięte.')
     from rk_core.sync_atomic import commit_staged, rescue_full_state
+    from rk_core.recovery23 import check_pending
+    pending_digest=hashlib.sha256(raw_marker).hexdigest()
+    check_pending(DATA_DIR,pending_digest)
     from rk_core.file_transactions import recover_file_transactions
     from rk_core.safe_paths import copy_tree, check_db_path
     check_db_path(DB_PATH)
@@ -944,8 +954,13 @@ def apply_pending_restore_if_any() -> str:
                 verify_identity(DB_PATH,SCHEMA_VERSION) # never overwrite an unknown/newer DB automatically
                 try:
                     verify_data_tree(DB_PATH,FILES_DIR,DRAFTS_DIR,max_schema=SCHEMA_VERSION)
-                    for root in (FILES_DIR,DRAFTS_DIR): recover_file_transactions(db,root)
-                    verify_data_tree(DB_PATH,FILES_DIR,DRAFTS_DIR,max_schema=SCHEMA_VERSION)
+                    # Do not resolve old file intents before preserving the raw state.
+                    from rk_core.safe_paths import tree
+                    import stat
+                    check_pending(DATA_DIR,pending_digest)
+                    for name in ('.rk_file_transactions','.rk_draft_transactions'):
+                        if any(stat.S_ISREG(st.st_mode) for _,st in tree(DATA_DIR/name)):
+                            raise RuntimeError('Niedokończona transakcja plików; wymagane zachowanie kwarantanny.')
                 except RuntimeError as exc:damage=exc
             else:damage=RuntimeError(reason)
         elif any(p.is_file() for root in (FILES_DIR,DRAFTS_DIR) for p in root.rglob('*')):
@@ -953,18 +968,18 @@ def apply_pending_restore_if_any() -> str:
         if damage is not None:
             if kind!='data_snapshot' or not full:
                 raise RuntimeError('Uszkodzone dane: wymagany jawnie wybrany pełny snapshot lokalny.') from damage
-            rescue_path=rescue_full_state(DATA_DIR,stage)
+            rescue_path=rescue_full_state(DATA_DIR,stage,pending_marker=pending_digest)
             log_event('Recovery ratunkowe: zachowano kwarantannę '+str(rescue_path),'WARNING')
         else:
             backup=rk_sync.backup_destination(DATA_DIR,'przed_pending_restore')
-            commit_staged(DATA_DIR,backup,staged_db,stage,managed,rk_sync._replace_dir,sqlite_integrity)
+            commit_staged(DATA_DIR,backup,staged_db,stage,managed,rk_sync._replace_dir,sqlite_integrity,pending_marker=pending_digest)
     except Exception as exc:
         log_event('Bezpieczne przywracanie snapshotu: '+str(exc),'ERROR')
         raise RuntimeError('Nie udało się przywrócić pełnego stanu. Sprawdź dziennik synchronizacji i kopię danych: '+str(exc)) from exc
     finally:
         shutil.rmtree(stage,ignore_errors=True)
     # Only after successful DB+directory commit may the pending data be discarded.
-    PENDING_RESTORE_MARKER.unlink()
+    if PENDING_RESTORE_MARKER.exists():raise RuntimeError("Znacznik nie został skonsumowany przez recovery")
     PENDING_RESTORE_DB.unlink(missing_ok=True)
     shutil.rmtree(PENDING_IMPORT_DOCS,ignore_errors=True)
     shutil.rmtree(PENDING_IMPORT_DRAFTS,ignore_errors=True)
@@ -985,7 +1000,7 @@ def apply_pending_restore_if_any() -> str:
 def init_db() -> None:
     """Cienka fasada migracji i uruchomienia kolejki OCR."""
     if pending_sync_journal(DATA_DIR):
-        raise RuntimeError('Przerwana synchronizacja! Nie otwieraj RK KANCELARIA przed odzyskaniem z kopii Data. Użyj ODZYSKAJ_SYNCHRONIZACJE_040.py.')
+        raise RuntimeError('Przerwana synchronizacja! Nie otwieraj RK KANCELARIA przed odzyskaniem z kopii Data. Użyj ODZYSKAJ_DANE.bat.')
     from rk_core.draft_integrity import migrate_hashes
     from rk_core.file_transactions import recover_file_transactions
     from rk_core.safe_paths import check_db_path, tree
@@ -1445,8 +1460,11 @@ def cloud_config(con: sqlite3.Connection) -> dict[str,str]:
 
 
 
+@guarded
 def schedule_data_snapshot_restore(raw: bytes, source: str='snapshot', cloud_version: int=0) -> tuple[bool,str]:
     """Zweryfikuj pełny snapshot i przygotuj bezpieczne przełączenie po restarcie."""
+    try:_check_pending_storage()
+    except Exception as exc:return False,str(exc)
     if PENDING_RESTORE_MARKER.exists():
         return False,'Przywrócenie jest już zaplanowane. Uruchom program ponownie.'
     try:
@@ -1473,7 +1491,7 @@ def schedule_data_snapshot_restore(raw: bytes, source: str='snapshot', cloud_ver
         if not ok:
             tmp.unlink(missing_ok=True); return False,f'Baza ze snapshotu nie przeszła quick_check: {why}'
         verify_restorable_database(tmp,names,meta.get('file_sha256'),max_schema=SCHEMA_VERSION)
-        os.replace(tmp,PENDING_RESTORE_DB)
+        durable_replace(tmp,PENDING_RESTORE_DB)
         shutil.rmtree(PENDING_IMPORT_DOCS,ignore_errors=True); shutil.rmtree(PENDING_IMPORT_DRAFTS,ignore_errors=True)
         PENDING_IMPORT_DOCS.mkdir(parents=True,exist_ok=True); PENDING_IMPORT_DRAFTS.mkdir(parents=True,exist_ok=True)
         total_unpacked=0
@@ -1960,7 +1978,7 @@ def ensure_daily_backup() -> tuple[str,str]:
                     tmp.unlink(missing_ok=True)
                     raise RuntimeError('Nie zapisano kopii: szyfrowanie zawiodło. Nie utworzono jawnej kopii SQLite.')
             else:
-                p=DAILY_BACKUPS_DIR/f'rk_kancelaria_{today}_{stamp}.sqlite3'; os.replace(tmp,p)
+                p=DAILY_BACKUPS_DIR/f'rk_kancelaria_{today}_{stamp}.sqlite3'; durable_replace(tmp,p)
         all_files=sorted(list(DAILY_BACKUPS_DIR.glob('rk_kancelaria_*.sqlite3'))+list(DAILY_BACKUPS_DIR.glob('rk_kancelaria_*.sqlite3.rkenc')),key=lambda x:x.stat().st_mtime,reverse=True)
         for old in all_files[30:]:
             try: old.unlink()

@@ -15,10 +15,11 @@ import uuid
 import sqlite3
 import hashlib
 import stat
-from rk_core.safe_paths import checked, check_db_path, copy_file, copy_tree, tree
+from rk_core.safe_paths import checked, checked_chain, check_db_path, copy_file, copy_tree, tree, open_regular
 from contextlib import closing
 from pathlib import Path
-from rk_core.files import sync_parent, atomic_write_bytes
+from rk_core.files import sync_parent, atomic_write_bytes, durable_replace
+from rk_core.recovery23 import finish_pending, require_space, check_pending
 from rk_core.snapshot_consistency import verify_data_tree
 from rk_core.schema_version import SCHEMA_VERSION
 
@@ -35,7 +36,7 @@ def pending_sync_journal(data_dir: Path) -> Path | None:
 
 
 def _journal_write(path: Path, data: dict) -> None:
-    checked(path,missing=True)
+    checked_chain(path,missing=True)
     atomic_write_bytes(path,json.dumps(data,ensure_ascii=False,indent=2).encode('utf-8'))
 
 
@@ -59,7 +60,7 @@ def _quiesce_sqlite(db):
 def _quarantine_sidecars(db):
     # Used ONLY for recovery of an interrupted replacement under the data lease.
     for p in _sidecars(db):
-        if p.exists(): os.replace(p,p.with_name(p.name+'.recovery_'+uuid.uuid4().hex))
+        if p.exists(): durable_replace(p,p.with_name(p.name+'.recovery_'+uuid.uuid4().hex))
 
 
 MANIFEST = 'rk_backup_manifest.json'
@@ -97,8 +98,17 @@ def seal_backup(backup):
     db=backup/'sprawnik.sqlite3'
     if db.exists(): _quiesce_sqlite(db)
     state=_state(backup)
+    checked_chain(backup/MANIFEST,missing=True)
     atomic_write_bytes(backup/MANIFEST,json.dumps({'format':1,**state},sort_keys=True).encode('utf-8'))
     return state
+
+
+def _read_json(path):
+    with open_regular(path) as f:raw=f.read(32*1024*1024+1)
+    if len(raw)>32*1024*1024:raise SyncRecoveryRequired('Manifest przekracza limit.')
+    data=json.loads(raw)
+    if not isinstance(data,dict):raise SyncRecoveryRequired('Nieprawidłowy manifest.')
+    return data
 
 
 def _verify_backup(backup, expected):
@@ -106,7 +116,7 @@ def _verify_backup(backup, expected):
     if not backup.is_dir() or _link(backup): raise SyncRecoveryRequired('Brak prawidłowej kopii awaryjnej.')
     path=backup/MANIFEST
     if not path.is_file() or _link(path): raise SyncRecoveryRequired('Brak manifestu kopii awaryjnej; wymagane odzyskanie ręczne z zachowaniem dziennika.')
-    manifest=json.loads(path.read_text(encoding='utf-8'))
+    manifest=_read_json(path)
     if manifest != {'format':1,**expected} or _state(backup)!=expected:
         raise SyncRecoveryRequired('Niezgodny manifest lub uszkodzona kopia awaryjna.')
     return expected
@@ -119,6 +129,7 @@ def _copy_durable(src,dst):
 def restore_from_backup(destination, backup, expected, managed_dirs):
     """Validate before the first mutation, stage all bytes, then validate live state."""
     destination=Path(destination);backup=Path(backup)
+    checked_chain(destination);checked_chain(backup)
     _verify_backup(backup,expected)
     checked(destination)
     check_db_path(destination/'sprawnik.sqlite3')
@@ -137,13 +148,13 @@ def restore_from_backup(destination, backup, expected, managed_dirs):
         db=destination/'sprawnik.sqlite3'
         _quarantine_sidecars(db)
         if expected['present']['db']:
-            os.replace(stage/'sprawnik.sqlite3',db);sync_parent(db)
+            durable_replace(stage/'sprawnik.sqlite3',db);sync_parent(db)
         else: db.unlink(missing_ok=True);sync_parent(db)
         for dirname in managed_dirs:
             target=destination/dirname
             if _link(target): raise SyncRecoveryRequired('Dowiązanie w miejscu przywracania.')
             if target.exists():shutil.rmtree(target)
-            if expected['present'][dirname]:os.replace(stage/dirname,target)
+            if expected['present'][dirname]:durable_replace(stage/dirname,target)
             sync_parent(target)
         if _state(destination)!=expected: raise SyncRecoveryRequired('Odtworzony stan nie odpowiada kopii awaryjnej.')
     finally: shutil.rmtree(stage,ignore_errors=True)
@@ -180,19 +191,23 @@ def logical_db_digest(db):
 
 
 def commit_staged(destination: Path, backup: Path, staged_db: Path,
-                  stage_root: Path, managed_dirs, replace_dir, verify_db) -> None:
+                  stage_root: Path, managed_dirs, replace_dir, verify_db, *, pending_marker=None) -> None:
     destination=Path(destination);backup=Path(backup);stage_root=Path(stage_root)
     managed_dirs=tuple(managed_dirs)
     if managed_dirs not in ((),ALL_DIRS):raise SyncRecoveryRequired('Nieznane katalogi do wymiany.')
     journal=destination/JOURNAL
     if pending_sync_journal(destination):raise SyncRecoveryRequired('Wykryto niedokończoną synchronizację.')
+    check_pending(destination,pending_marker)
+    for name in RAW_DIRS[2:]:
+        if any(stat.S_ISREG(st.st_mode) for _,st in tree(destination/name)):
+            raise SyncRecoveryRequired('Niedokończona transakcja plików; wymagane jawne recovery.')
     _quiesce_sqlite(destination/'sprawnik.sqlite3');_quiesce_sqlite(staged_db)
     checked(destination/'backup_synchronizacji')
     checked(backup)
     allowed=(destination/'backup_synchronizacji').resolve()
     if backup.resolve().parent!=allowed:raise SyncRecoveryRequired('Kopia awaryjna poza katalogiem synchronizacji.')
     # The backup must already have been sealed at creation, not after a crash.
-    manifest=json.loads((backup/MANIFEST).read_text(encoding='utf-8'))
+    manifest=_read_json(backup/MANIFEST)
     original={k:manifest[k] for k in ('present','sha256')}
     _verify_backup(backup,original)
     current=_state(destination)
@@ -203,11 +218,13 @@ def commit_staged(destination: Path, backup: Path, staged_db: Path,
     roots=stage_root if managed_dirs else destination
     expected_hashes=verify_data_tree(staged_db,roots/'dokumenty',roots/'projekty_pism',max_schema=SCHEMA_VERSION)
     if managed_dirs and not all((stage_root/d).is_dir() for d in managed_dirs):raise SyncRecoveryRequired('Brak katalogów staging.')
-    _journal_write(journal,{'format':'rk-sync-dev2.1','backup':str(backup.resolve()),'original':original,'managed_dirs':list(managed_dirs)})
+    meta={'format':'rk-sync-dev2.4','backup':str(backup.resolve()),'original':original,'managed_dirs':list(managed_dirs),'pending_marker':pending_marker}
+    check_pending(destination,pending_marker)
+    _journal_write(journal,meta)
     try:
         dbtmp=destination/('.rk_sync_'+uuid.uuid4().hex+'.sqlite3')
         try:
-            _copy_durable(staged_db,dbtmp);os.replace(dbtmp,destination/'sprawnik.sqlite3');sync_parent(destination/'sprawnik.sqlite3')
+            _copy_durable(staged_db,dbtmp);durable_replace(dbtmp,destination/'sprawnik.sqlite3');sync_parent(destination/'sprawnik.sqlite3')
         finally:dbtmp.unlink(missing_ok=True)
         for dirname in managed_dirs:
             replace_dir(stage_root/dirname,destination/dirname);sync_parent(destination/dirname)
@@ -215,31 +232,40 @@ def commit_staged(destination: Path, backup: Path, staged_db: Path,
         if not ok:raise SyncRecoveryRequired('Baza po synchronizacji nie przeszła kontroli: '+str(why))
         if _state(destination)['sha256']!=expected_hashes:raise SyncRecoveryRequired('Odtworzony stan nie odpowiada staging.')
     except Exception as exc:
-        try:restore_from_backup(destination,backup,original,managed_dirs)
+        try:
+            check_pending(destination,pending_marker)
+            restore_from_backup(destination,backup,original,managed_dirs)
         except Exception as restore_error:
             raise SyncRecoveryRequired('NIE OTWIERAJ RK KANCELARIA. Nie udało się odzyskać stanu; dziennik zachowano: '+str(restore_error)) from exc
         journal.unlink();sync_parent(journal)
         raise SyncRecoveryRequired('Synchronizacja przerwana; automatycznie przywrócono poprzednie dane. Przyczyna: '+str(exc)) from exc
-    else:journal.unlink();sync_parent(journal)
+    else:
+        # Commit decision precedes consumption of the pending marker. A crash
+        # after this point must finish, not roll back a completed restore.
+        check_pending(destination,pending_marker)
+        meta['committed']=_state(destination)
+        _journal_write(journal,meta)
+        finish_pending(destination,pending_marker)
+        journal.unlink();sync_parent(journal)
 
 
 # Rescue is intentionally roll-forward, never a rollback to a corrupt state.
 RESCUE_DIR='recovery_rescue'
-RESCUE_FORMAT='rk-rescue-dev2.2'
+RESCUE_FORMAT='rk-rescue-dev2.4'
 RAW_DIRS=(*ALL_DIRS,'.rk_file_transactions','.rk_draft_transactions')
 RAW_FILES=('sprawnik.sqlite3','sprawnik.sqlite3-wal','sprawnik.sqlite3-shm','sprawnik.sqlite3-journal')
 
 
-def _raw_inventory(root):
+def _raw_inventory(root, *, supersede=False):
     from rk_core.snapshot_consistency import sha256_file
     root=Path(root);checked(root)
     result={}
-    for name in RAW_FILES:
+    for name in (*RAW_FILES, *((JOURNAL,) if supersede else ())):
         p=root/name; st=checked(p,missing=True)
         if st is not None:
             if not stat.S_ISREG(st.st_mode):raise SyncRecoveryRequired('Nieprawidłowy plik kwarantanny')
             result[name]=sha256_file(p)
-    for name in RAW_DIRS:
+    for name in (*RAW_DIRS, *(("pending_restore",) if supersede else ())):
         p=root/name
         if checked(p,missing=True) is not None:result[name+'/']=None
         for f,st in tree(p):
@@ -247,46 +273,100 @@ def _raw_inventory(root):
     return result
 
 
+def _dir_inventory(root, name):
+    from rk_core.snapshot_consistency import sha256_file
+    p=root/name
+    st=checked_chain(p,missing=True)
+    if st is None:return {}
+    if not stat.S_ISDIR(st.st_mode):raise SyncRecoveryRequired('Nieprawidłowy katalog recovery: '+name)
+    result={name+'/':None}
+    for f,st in tree(p):
+        result[f.relative_to(root).as_posix()+('/' if stat.S_ISDIR(st.st_mode) else '')]=None if stat.S_ISDIR(st.st_mode) else sha256_file(f)
+    return result
+
+
+def _retirement_plan(destination,run,meta,*,committed):
+    """Verify ALL related directories before any write, including the pending request.
+    After commit, atomic directory retirement is resumable; never delete recursively.
+    """
+    names=(*RAW_DIRS[2:], *(("pending_restore",) if meta.get('supersede') else ()))
+    retired=run/'retired';checked_chain(retired,missing=True)
+    plan=[]
+    for name in names:
+        expected={k:v for k,v in meta['quarantine'].items() if k.startswith(name+'/')}
+        active=_dir_inventory(destination,name); saved=_dir_inventory(retired,name)
+        if saved:
+            if not committed or active or saved!=expected:raise SyncRecoveryRequired('Katalog recovery zmienił się: '+name)
+        elif active!=expected:
+            raise SyncRecoveryRequired('Katalog recovery zmienił się: '+name)
+        elif active:plan.append(name)
+    return retired,plan
+
+
 def _rescue_finish(destination,meta):
-    base=destination/RESCUE_DIR;checked(base)
+    base=destination/RESCUE_DIR;checked_chain(base)
     if not isinstance(meta['run'],str) or len(meta['run'])!=32 or any(ch not in '0123456789abcdef' for ch in meta['run']):raise SyncRecoveryRequired('Nieprawidłowy identyfikator recovery')
-    run=base/meta['run']
-    checked(run);q=run/'quarantine';target=run/'candidate'
-    if _raw_inventory(q)!=meta['quarantine']:raise SyncRecoveryRequired('Kwarantanna zmieniła się; zachowano dziennik.')
-    restore_from_backup(destination,target,meta['target'],ALL_DIRS)
-    # Old file intents refer to the quarantined DB, not the new DB.
-    for name in RAW_DIRS[2:]:
-        p=destination/name
-        if checked(p,missing=True) is not None:
-            list(tree(p));shutil.rmtree(p);sync_parent(p)
-    if _state(destination)!=meta['target']:raise SyncRecoveryRequired('Kandydat recovery niezgodny po odtworzeniu.')
+    run=base/meta['run'];checked_chain(run);q=run/'quarantine';target=run/'candidate'
+    if _raw_inventory(q,supersede=bool(meta.get('supersede')))!=meta['quarantine']:raise SyncRecoveryRequired('Kwarantanna zmieniła się; zachowano dziennik.')
+    _verify_backup(target,meta['target'])
+    committed='committed' in meta
+    if not meta.get('supersede'):
+        check_pending(destination,meta.get('pending_marker'),allow_consumed=committed)
+    retired,plan=_retirement_plan(destination,run,meta,committed=committed)
+    if committed:
+        if meta['committed']!=meta['target'] or _state(destination)!=meta['committed']:
+            raise SyncRecoveryRequired('Zatwierdzony stan różni się od dziennika; bez podmiany.')
+    else:
+        restore_from_backup(destination,target,meta['target'],ALL_DIRS)
+        if _state(destination)!=meta['target']:raise SyncRecoveryRequired('Kandydat recovery niezgodny po odtworzeniu.')
+        if not meta.get('supersede'):check_pending(destination,meta.get('pending_marker'))
+        _retirement_plan(destination,run,meta,committed=False)
+        meta['committed']=meta['target']
+        _journal_write(destination/JOURNAL,meta)
+    # The committed phase NEVER replaces active DB or documents.
+    retired,plan=_retirement_plan(destination,run,meta,committed=True)
+    if plan:
+        retired.mkdir(exist_ok=True)
+        for name in plan:
+            durable_replace(destination/name,retired/name)
+    _retirement_plan(destination,run,meta,committed=True)
+    if not meta.get('supersede'):finish_pending(destination,meta.get('pending_marker'))
     return run
 
 
-def rescue_full_state(destination,stage_root):
+def rescue_full_state(destination,stage_root, *, supersede=False, pending_marker=None):
     """Explicit full restore under the application lease, preserving raw evidence.
     The candidate must already be a verified, complete local restore point.
     No damaged database is opened/checkpointed before its raw bytes are saved here.
     """
     destination=Path(destination);stage_root=Path(stage_root)
     journal=destination/JOURNAL
-    if journal.exists() or journal.is_symlink():raise SyncRecoveryRequired('Najpierw zakończ poprzednie recovery.')
+    if (journal.exists() or journal.is_symlink()) and not supersede:raise SyncRecoveryRequired('Najpierw zakończ poprzednie recovery.')
+    if supersede and pending_marker is not None:raise SyncRecoveryRequired('Sprzeczne tryby recovery.')
+    if not supersede:check_pending(destination,pending_marker)
     target_state=seal_backup(stage_root)
     if not all(target_state['present'].values()):raise SyncRecoveryRequired('Recovery wymaga kompletnej kopii.')
-    original=_raw_inventory(destination)
+    original=_raw_inventory(destination,supersede=supersede)
+    # Two candidate copies (sealed and rollback staging), plus raw quarantine.
+    raw_size=sum((destination/k).stat().st_size for k,v in original.items() if v is not None)
+    target_size=sum(st.st_size for _,st in tree(stage_root) if stat.S_ISREG(st.st_mode))
+    require_space(destination,raw_size+2*target_size)
     base=destination/RESCUE_DIR
     if checked(base,missing=True) is None:base.mkdir()
     run_id=uuid.uuid4().hex;run=base/run_id;run.mkdir(mode=0o700)
     q=run/'quarantine';q.mkdir(mode=0o700);target=run/'candidate'
     # Preserve the original *before* writing the durable intent; failures leave it untouched.
-    for name in RAW_FILES:
+    for name in (*RAW_FILES, *((JOURNAL,) if supersede else ())):
         if name in original:copy_file(destination/name,q/name)
-    for name in RAW_DIRS:
+    for name in (*RAW_DIRS, *(("pending_restore",) if supersede else ())):
         if name+'/' in original:copy_tree(destination/name,q/name)
-    if _raw_inventory(q)!=original or _raw_inventory(destination)!=original:raise SyncRecoveryRequired('Nie udało się potwierdzić kwarantanny; dane nietknięte.')
+    if _raw_inventory(q,supersede=supersede)!=original or _raw_inventory(destination,supersede=supersede)!=original:raise SyncRecoveryRequired('Nie udało się potwierdzić kwarantanny; dane nietknięte.')
     copy_tree(stage_root,target)
     _verify_backup(target,target_state)
-    meta={'format':RESCUE_FORMAT,'run':run_id,'quarantine':original,'target':target_state}
+    if _raw_inventory(destination,supersede=supersede)!=original:
+        raise SyncRecoveryRequired('Dane zmieniły się podczas przygotowania recovery; bez podmiany.')
+    meta={'format':RESCUE_FORMAT,'run':run_id,'quarantine':original,'target':target_state,'supersede':bool(supersede),'pending_marker':pending_marker}
+    if not supersede:check_pending(destination,pending_marker)
     _journal_write(journal,meta)
     # On a crash or error leave the journal and both copies for idempotent retry.
     _rescue_finish(destination,meta)
@@ -296,6 +376,7 @@ def rescue_full_state(destination,stage_root):
 
 def recover_interrupted(data_dir: Path) -> str:
     """Offline recovery from the journal left by a process crash. No network."""
+    checked_chain(data_dir)
     data_dir=Path(data_dir).resolve()
     from rk_sync import acquire_app_lock, release_app_lock
     acquire_app_lock(data_dir,'recovery')
@@ -308,13 +389,21 @@ def _recover_interrupted_locked(data_dir):
     if not pending_sync_journal(data_dir):return 'Brak niedokończonej synchronizacji.'
     checked(journal)
     if not journal.is_file():raise SyncRecoveryRequired('Nieprawidłowy dziennik recovery')
-    meta=json.loads(journal.read_text(encoding='utf-8'))
-    if meta.get('format')==RESCUE_FORMAT:
+    with open_regular(journal) as f:raw=f.read(32*1024*1024+1)
+    if len(raw)>32*1024*1024:raise SyncRecoveryRequired('Dziennik recovery przekracza limit.')
+    meta=json.loads(raw)
+    if not isinstance(meta,dict):raise SyncRecoveryRequired('Nieprawidłowy dziennik recovery')
+    if meta.get('format') in (RESCUE_FORMAT,'rk-rescue-dev2.2','rk-rescue-dev2.3'):
         run=_rescue_finish(data_dir,meta)
         journal.unlink();sync_parent(journal)
         return 'Dokończono pełne recovery; kwarantanna: '+str(run)
-    if meta.get('format')!='rk-sync-dev2.1':
+    if meta.get('format') not in ('rk-sync-dev2.1','rk-sync-dev2.3','rk-sync-dev2.4'):
         raise SyncRecoveryRequired('Nieznana wersja dziennika; odtwórz ręcznie z backupu.')
+    if 'committed' in meta:
+        if _state(data_dir)!=meta['committed']:raise SyncRecoveryRequired('Zatwierdzony stan różni się od dziennika.')
+        finish_pending(data_dir,meta.get('pending_marker'))
+        journal.unlink();sync_parent(journal)
+        return 'Dokończono zatwierdzoną operację bez powtórnego przywracania.'
     checked(data_dir/'backup_synchronizacji')
     backup=Path(meta['backup']);checked(backup)
     allowed=(data_dir/'backup_synchronizacji').resolve()
@@ -323,6 +412,7 @@ def _recover_interrupted_locked(data_dir):
     managed=tuple(meta['managed_dirs'])
     if managed not in ((), ('dokumenty','projekty_pism')):
         raise SyncRecoveryRequired('Nieznane katalogi w dzienniku synchronizacji.')
+    check_pending(data_dir,meta.get('pending_marker'))
     restore_from_backup(data_dir,backup,meta['original'],managed)
     journal.unlink(missing_ok=True); sync_parent(journal)
     return 'Przywrócono poprzedni stan bazy i dokumentów z '+str(backup)

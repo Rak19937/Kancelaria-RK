@@ -1,6 +1,7 @@
 """HTTP adapter for drafts; explicit dependencies, extracted DEV7 method bodies."""
 from __future__ import annotations
 from rk_core.draft_integrity import verify_attachment
+from rk_core.recovery23 import verified_draft_bytes
 from datetime import date
 from datetime import datetime
 from pathlib import Path
@@ -98,10 +99,11 @@ class DraftsHTTPMixin:
         draft_preview=''
         if d['stored_name']:
             filename=d['stored_name']
-            p=(DRAFTS_DIR/filename).resolve()
-            if Path(filename).name==filename and p.parent==DRAFTS_DIR.resolve():
+            p=DRAFTS_DIR/filename
+            if Path(filename).name==filename:
+                data=verified_draft_bytes(DRAFTS_DIR,filename,d['file_hash'])
                 draft_preview=render_preview(p,d['original_name'] or filename,f'/draft/{did}/file',
-                    pdf_pages_base=f'/preview/draft/{did}/page',image_url=f'/preview/draft/{did}/image')
+                    pdf_pages_base=f'/preview/draft/{did}/page',image_url=f'/preview/draft/{did}/image',verified_data=data)
             else: draft_preview="<div class='error'>Nieprawidłowa ścieżka pliku projektu.</div>"
         to_doc=f"<form method='post' action='/draft/{did}/to-document' style='display:inline'><button class='btn primary'>Dodaj do dokumentów sprawy</button></form>" if d['case_id'] else ''
         corr_action=(f"<a class='btn' href='/correspondence/new?case_id={d['case_id']}&draft_id={did}'>Zarejestruj wysyłkę</a>" if d['case_id'] else '')
@@ -252,34 +254,17 @@ class DraftsHTTPMixin:
 
 
     def draft_inline_file(self,did):
-        DRAFTS_DIR = self.rk_runtime.DRAFTS_DIR
-        db = self.rk_runtime.db
-        serve_local_file = self.rk_runtime.serve_local_file
-        with db() as con: d=con.execute('SELECT * FROM writing_projects WHERE id=?',(did,)).fetchone()
-        if not d or not d['stored_name']: return self.send_error(404)
-        stored=d['stored_name']
-        verify_attachment(DRAFTS_DIR,stored,d['file_hash'])
-        if Path(stored).name!=stored: return self.send_error(404)
-        p=(DRAFTS_DIR/stored).resolve()
-        if p.parent!=DRAFTS_DIR.resolve() or not p.is_file(): return self.send_error(404)
-        return serve_local_file(self,p,d['original_name'] or p.name)
-
+        return DraftsHTTPMixin._serve_verified_draft(self,did,False)
 
     def draft_download(self,did):
-        DRAFTS_DIR = self.rk_runtime.DRAFTS_DIR
-        db = self.rk_runtime.db
-        with db() as con: d=con.execute('SELECT * FROM writing_projects WHERE id=?',(did,)).fetchone()
-        if not d or not d['stored_name']: return self.send_error(404)
-        verify_attachment(DRAFTS_DIR,d['stored_name'],d['file_hash'])
-        p=DRAFTS_DIR/d['stored_name']
-        if not p.exists(): return self.send_error(404)
-        ctype=mimetypes.guess_type(d['original_name'])[0] or 'application/octet-stream'; size=p.stat().st_size
-        self.send_response(200); self.send_header('Content-Type',ctype); self.send_header('Content-Length',str(size)); self.send_header('Content-Disposition',f"attachment; filename*=UTF-8''{quote(d['original_name'] or p.name)}"); self.end_headers()
-        with p.open('rb') as fh:
-            while True:
-                chunk=fh.read(1024*1024)
-                if not chunk: break
-                self.wfile.write(chunk)
+        return DraftsHTTPMixin._serve_verified_draft(self,did,True)
+
+    def _serve_verified_draft(self,did,download):
+        root=self.rk_runtime.DRAFTS_DIR
+        with self.rk_runtime.db() as con:d=con.execute('SELECT * FROM writing_projects WHERE id=?',(did,)).fetchone()
+        if not d or not d['stored_name']:return self.send_error(404)
+        data=verified_draft_bytes(root,d['stored_name'],d['file_hash'])
+        return self.rk_runtime.serve_local_file(self,root/d['stored_name'],d['original_name'] or d['stored_name'],download=download,verified_data=data)
 
 
     def draft_archive(self,did,f):

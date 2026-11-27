@@ -28,6 +28,8 @@ def check_identity(con, maximum, *, allow_empty=False):
     for table,cols in required.items():
         if objects.get(table)!='table' or not cols <= {r[1] for r in con.execute(f'PRAGMA table_info({table})')}:
             raise RuntimeError('Nie rozpoznano bazy RK KANCELARIA: brak wymaganej struktury '+table)
+    from rk_core.schema_constraints23 import check_constraints
+    check_constraints(con,version)
     return version
 
 def verify_identity(path,maximum,*,allow_empty=False):

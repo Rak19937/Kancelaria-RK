@@ -74,6 +74,8 @@ jobs:
           }
           $p = Start-Process -FilePath (Resolve-Path $exe).Path -ArgumentList '--self-test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "EXE self-test: $($p.ExitCode)" }
+          $p = Start-Process -FilePath (Resolve-Path $exe).Path -ArgumentList '--self-test-recovery' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "EXE recovery self-test: $($p.ExitCode)" }
           if ((Get-Item $exe).VersionInfo.ProductName -ne 'RK KANCELARIA') { throw 'Bad EXE metadata' }
           $root = (Resolve-Path $out).Path
           $items = Get-ChildItem $root -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]Data[\\/]' -and $_.Name -ne 'SHA256SUMS.txt' } | Sort-Object FullName
@@ -85,10 +87,10 @@ jobs:
           [System.IO.File]::WriteAllLines((Join-Path $root 'SHA256SUMS.txt'),[string[]]$lines,[System.Text.UTF8Encoding]::new($false))
           python SPRAWDZ_POCHODZENIE.py "$out"
           if ($LASTEXITCODE -ne 0) { throw 'Checksum verification failed' }
-          Compress-Archive -Path "$out/*" -DestinationPath 'RK_KANCELARIA_050_DEV22_PORTABLE.zip' -Force
+          Compress-Archive -Path "$out/*" -DestinationPath 'RK_KANCELARIA_050_DEV24_PORTABLE.zip' -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: RK-KANCELARIA-050-DEV2.2-TEST-ONLY
-          path: RK_KANCELARIA_050_DEV22_PORTABLE.zip
+          name: RK-KANCELARIA-050-DEV2.4-TEST-ONLY
+          path: RK_KANCELARIA_050_DEV24_PORTABLE.zip
           if-no-files-found: error
           retention-days: 30
