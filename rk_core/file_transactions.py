@@ -14,12 +14,17 @@ from rk_core.data_guard import data_guard
 
 def _relative(root, path):
     p = Path(path).resolve().relative_to(Path(root).resolve())
+    if Path(root).name=='projekty_pism':
+        if not p.parts or len(p.parts)>2 or (len(p.parts)==2 and not (p.parts[0].startswith('wersje_') and p.parts[0][7:].isdigit())): raise ValueError('Niedozwolona ścieżka projektu')
+        return p.as_posix()
     if len(p.parts)<2 or not (p.parts[0].startswith('sprawa_') and p.parts[0][7:].isdigit() or p.parts[0]=='_inbox') or any(x in ('.','..') for x in p.parts):
         raise ValueError('Niedozwolona ścieżka transakcji dokumentów')
     return p.as_posix()
 
 
-def _referenced(con, rel):
+def _referenced(con, rel, root):
+    if Path(root).name=='projekty_pism':
+        return any(con.execute(f"SELECT 1 FROM {table} WHERE stored_name=?",(rel,)).fetchone() for table in ('writing_projects','draft_versions'))
     folder, _, name = rel.partition('/')
     if folder=='_inbox': return bool(con.execute("SELECT 1 FROM inbox_items WHERE status='pending' AND stored_name=?",(name,)).fetchone())
     cid = int(folder.removeprefix('sprawa_'))
@@ -27,7 +32,8 @@ def _referenced(con, rel):
     if con.execute('SELECT 1 FROM document_versions v JOIN documents d ON d.id=v.document_id WHERE d.case_id=? AND v.stored_name=?',(cid,name)).fetchone(): return True
     # The recycle bin is also an owner of a document file.
     for row in con.execute("SELECT payload_json FROM recycle_bin WHERE entity_type='document' AND case_id=?",(cid,)):
-        if json.loads(row[0]).get('stored_name') == name: return True
+        payload=json.loads(row[0])
+        if payload.get('stored_name') == name or any(v.get('stored_name')==name for v in payload.get('_rk_versions',[])): return True
     return False
 
 
@@ -35,16 +41,21 @@ def _resolve(db, root, journal):
     meta=json.loads(journal.read_text(encoding='utf-8'))
     if meta.get('format') != 1 or not isinstance(meta.get('paths'),list): raise RuntimeError('Uszkodzony dziennik dokumentów')
     with db() as con:
+        validated=[]
         for rel in meta['paths']:
             if not isinstance(rel,str) or _relative(root,root/rel)!=rel: raise RuntimeError('Nieprawidłowy dziennik dokumentów')
             path=root/rel
+            referenced=_referenced(con,rel,root)
+            if referenced and not path.is_file(): raise RuntimeError('Brak zatwierdzonego pliku; zachowano dziennik i stare dane.')
+            validated.append((path,referenced))
+        for path,referenced in validated:
             path.with_name(path.name+'.rk_stage_'+journal.stem).unlink(missing_ok=True)
-            if not _referenced(con,rel): path.unlink(missing_ok=True)
+            if not referenced: path.unlink(missing_ok=True)
     journal.unlink(); sync_parent(journal)
 
 
 def recover_file_transactions(db, root):
-    root=Path(root); folder=root.parent/'.rk_file_transactions'
+    root=Path(root); folder=root.parent/('.rk_draft_transactions' if root.name=='projekty_pism' else '.rk_file_transactions')
     with data_guard():
         if folder.is_dir():
             for journal in sorted(folder.glob('*.json')): _resolve(db,root,journal)
@@ -52,7 +63,7 @@ def recover_file_transactions(db, root):
 
 class FileTransaction:
     def __init__(self, root):
-        self.root=Path(root); self.journal=self.root.parent/'.rk_file_transactions'/f'{uuid.uuid4().hex}.json'; self.paths=[]
+        self.root=Path(root); self.journal=self.root.parent/('.rk_draft_transactions' if root.name=='projekty_pism' else '.rk_file_transactions')/f'{uuid.uuid4().hex}.json'; self.paths=[]
     def _record(self,path):
         rel=_relative(self.root,path)
         if rel not in self.paths:

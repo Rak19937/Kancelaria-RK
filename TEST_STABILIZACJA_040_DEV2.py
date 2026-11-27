@@ -65,14 +65,17 @@ class SecurityTests(unittest.TestCase):
             root=Path(tmp);data=root/'Data';data.mkdir();backup=data/'backup_synchronizacji'/'snapshot';backup.mkdir(parents=True)
             stage=data/'stage';stage.mkdir()
             managed=('dokumenty','projekty_pism')
-            (data/'sprawnik.sqlite3').write_bytes(b'old-db')
-            (backup/'sprawnik.sqlite3').write_bytes(b'old-db')
-            (stage/'sprawnik.sqlite3').write_bytes(b'new-db')
+            from TEST_DEV21_RECOVERY import make_rk_db
+            from rk_core.sync_atomic import seal_backup
+            make_rk_db(data/'sprawnik.sqlite3','old');make_rk_db(stage/'sprawnik.sqlite3','new')
+            shutil.copy2(data/'sprawnik.sqlite3',backup/'sprawnik.sqlite3')
+            old_bytes=(data/'sprawnik.sqlite3').read_bytes()
             for d in managed:
                 (data/d).mkdir();(backup/d).mkdir();(stage/d).mkdir()
                 (data/d/'old.txt').write_text('OLD '+d)
                 (backup/d/'old.txt').write_text('OLD '+d)
                 (stage/d/'new.txt').write_text('NEW '+d)
+            seal_backup(backup)
             count=[0]
             def faulty_replace(src,dst):
                 count[0]+=1
@@ -80,7 +83,7 @@ class SecurityTests(unittest.TestCase):
                 shutil.rmtree(dst);shutil.copytree(src,dst)
             with self.assertRaisesRegex(SyncRecoveryRequired,'przywrócono'):
                 commit_staged(data,backup,stage/'sprawnik.sqlite3',stage,managed,faulty_replace,lambda _: (True,''))
-            self.assertEqual((data/'sprawnik.sqlite3').read_bytes(),b'old-db')
+            self.assertEqual((data/'sprawnik.sqlite3').read_bytes(),old_bytes)
             for d in managed:
                 self.assertEqual((data/d/'old.txt').read_text(),'OLD '+d)
                 self.assertFalse((data/d/'new.txt').exists())

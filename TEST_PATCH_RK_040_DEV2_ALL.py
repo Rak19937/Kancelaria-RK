@@ -169,10 +169,9 @@ class RestoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);data=root/'Data';data.mkdir();pending=data/'pending';pending.mkdir()
             live=data/'sprawnik.sqlite3';newdb=pending/'sprawnik_restore.sqlite3'
-            for db,val in [(live,'OLD'),(newdb,'NEW')]:
-                with contextlib.closing(sqlite3.connect(db)) as con:
-                    con.execute('CREATE TABLE content(value TEXT)')
-                    con.execute('INSERT INTO content VALUES (?)',(val,));con.commit()
+            from TEST_DEV21_RECOVERY import make_rk_db
+            from rk_core.sync_atomic import seal_backup
+            for db,val in [(live,'OLD'),(newdb,'NEW')]: make_rk_db(db,val)
             doc=data/'dokumenty';draft=data/'projekty_pism';doc.mkdir();draft.mkdir()
             (doc/'old.txt').write_text('old doc');(draft/'old.txt').write_text('old draft')
             ndoc=pending/'import_dokumenty';ndraft=pending/'import_projekty_pism'
@@ -186,6 +185,7 @@ class RestoreTests(unittest.TestCase):
                 sqlite_backup(dest/'sprawnik.sqlite3',b/'sprawnik.sqlite3')
                 for name in ['dokumenty','projekty_pism']:
                     if (dest/name).is_dir():shutil.copytree(dest/name,b/name)
+                seal_backup(b)
                 return b
             count=[0]
             def replace_dir(src,dst):

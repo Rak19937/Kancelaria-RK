@@ -14,8 +14,8 @@ class IntegrityTests(unittest.TestCase):
         self.drafts=self.root/'projekty_pism';self.drafts.mkdir();self.dbpath=self.root/'sprawnik.sqlite3'
         self.old=self.folder/'old.txt';self.old.write_bytes(b'old')
         with self.db() as c:
-            c.executescript('''CREATE TABLE documents(id INTEGER PRIMARY KEY,case_id INT,stored_name TEXT,file_hash TEXT); CREATE TABLE document_versions(id INTEGER PRIMARY KEY,document_id INT,stored_name TEXT,file_hash TEXT); CREATE TABLE recycle_bin(entity_type TEXT,case_id INT,payload_json TEXT);''')
-            c.execute('INSERT INTO documents VALUES(1,1,?,?)',(self.old.name,hashlib.sha256(b'old').hexdigest()))
+            c.executescript('''CREATE TABLE cases(id INTEGER PRIMARY KEY,title TEXT,signature TEXT); CREATE TABLE tasks(id INTEGER PRIMARY KEY,case_id INT,title TEXT); CREATE TABLE users(id INTEGER PRIMARY KEY,username TEXT,password_hash TEXT,password_salt TEXT); CREATE TABLE app_settings(key TEXT PRIMARY KEY,value TEXT); CREATE TABLE documents(id INTEGER PRIMARY KEY,case_id INT,stored_name TEXT,file_hash TEXT,title TEXT,original_name TEXT); CREATE TABLE document_versions(id INTEGER PRIMARY KEY,document_id INT,stored_name TEXT,file_hash TEXT); CREATE TABLE recycle_bin(entity_type TEXT,case_id INT,payload_json TEXT);''')
+            c.execute('INSERT INTO documents(id,case_id,stored_name,file_hash) VALUES(1,1,?,?)',(self.old.name,hashlib.sha256(b'old').hexdigest()))
     def tearDown(self): self.tmp.cleanup()
     @contextlib.contextmanager
     def db(self):
@@ -46,7 +46,7 @@ class IntegrityTests(unittest.TestCase):
         recover_file_transactions(self.db,self.files)
         self.assertFalse(self.old.exists());self.assertTrue(new.exists())
     def test_retire_shared_file(self):
-        with self.db() as c:c.execute("INSERT INTO documents VALUES(2,1,'old.txt','')")
+        with self.db() as c:c.execute("INSERT INTO documents(id,case_id,stored_name,file_hash) VALUES(2,1,'old.txt','')")
         with document_transaction(self.db,self.files) as (c,tx):
             tx.retire(self.old);c.execute('DELETE FROM documents WHERE id=1')
         self.assertTrue(self.old.exists())
@@ -95,12 +95,19 @@ class IntegrityTests(unittest.TestCase):
     def test_wal_replacement(self):
         stage=self.root/'stage';stage.mkdir();dbnew=stage/'sprawnik.sqlite3'
         with contextlib.closing(sqlite3.connect(dbnew)) as c:
+            with self.db() as source: source.backup(c)
             c.execute('CREATE TABLE state(value TEXT)');c.execute("INSERT INTO state VALUES('new')");c.commit()
         with contextlib.closing(sqlite3.connect(self.dbpath)) as c:
             c.execute('PRAGMA journal_mode=WAL');c.execute('CREATE TABLE state(value TEXT)');c.execute("INSERT INTO state VALUES('old')");c.commit()
-        backup=self.root/'backup';backup.mkdir()
+        backup=self.root/'backup_synchronizacji'/'backup';backup.mkdir(parents=True)
         with contextlib.closing(sqlite3.connect(self.dbpath)) as a, contextlib.closing(sqlite3.connect(backup/'sprawnik.sqlite3')) as b:a.backup(b)
-        commit_staged(self.root,backup,dbnew,stage,(),lambda a,b:None,lambda _: (True,''))
+        import shutil
+        from rk_core.sync_atomic import seal_backup
+        shutil.copytree(self.files,backup/'dokumenty');shutil.copytree(self.drafts,backup/'projekty_pism')
+        seal_backup(backup)
+        def verify(path):
+            with contextlib.closing(sqlite3.connect(path)) as c: return c.execute('PRAGMA integrity_check').fetchone()==('ok',), 'integrity_check'
+        commit_staged(self.root,backup,dbnew,stage,(),lambda a,b:None,verify)
         with self.db() as c:self.assertEqual(c.execute('SELECT value FROM state').fetchone()[0],'new')
 
 class RuntimeFaults(unittest.TestCase):

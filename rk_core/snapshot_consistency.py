@@ -48,6 +48,11 @@ def expected_file_records(con):
                 if not str(cid).isdigit() or '\\' in name or ':' in name or any(x in ('.','..','') for x in name.split('/')):
                     raise RuntimeError('Nieprawidłowa ścieżka dokumentu w koszu')
                 yield f'dokumenty/sprawa_{cid}/{name}',str(item.get('file_hash') or '').lower()
+            for version in item.get('_rk_versions',[]):
+                name=version['stored_name']
+                if not str(cid).isdigit() or not name or '\\' in name or ':' in name or any(x in ('.','..','') for x in name.split('/')):
+                    raise RuntimeError('Nieprawidłowa ścieżka wersji dokumentu w koszu')
+                yield f'dokumenty/sprawa_{cid}/{name}',str(version.get('file_hash') or '').lower()
 
 
 def expected_files(con):
@@ -55,7 +60,11 @@ def expected_files(con):
 
 
 def verify_restorable_database(db_path, archive_names, hashes=None, *, max_schema=None):
-    with contextlib.closing(sqlite3.connect(db_path)) as con:
+    from rk_core.db_identity import check_identity
+    from rk_core.schema_version import SCHEMA_VERSION
+    with contextlib.closing(sqlite3.connect(Path(db_path).resolve().as_uri()+"?mode=ro",uri=True)) as con:
+        con.execute('PRAGMA trusted_schema=OFF')
+        check_identity(con, SCHEMA_VERSION if max_schema is None else max_schema)
         if max_schema is not None and con.execute('PRAGMA user_version').fetchone()[0]>max_schema:
             raise RuntimeError('Baza korzysta z nowszego schematu')
         if con.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
@@ -94,7 +103,7 @@ def verify_data_tree(db_path, docs, drafts, *, max_schema, expected=None):
 def _files(roots):
     result = {}
     for root, prefix in roots:
-        if root.is_symlink():
+        if root.is_symlink() or (hasattr(root,'is_junction') and root.is_junction()):
             raise RuntimeError('Katalog snapshotu nie może być dowiązaniem')
         if not root.exists():
             continue
@@ -163,6 +172,8 @@ def capture_snapshot(*, db_path, data_dir, files_dir, drafts_dir, sqlite_backup,
             raw = out.getvalue()
             # Reopen archive and confirm all streamed bytes match the manifest.
             with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                from rk_dev5_snapshot import validate_snapshot_members
+                validate_snapshot_members(z)
                 for name, digest in hashes.items():
                     h = hashlib.sha256()
                     with z.open(name) as src:

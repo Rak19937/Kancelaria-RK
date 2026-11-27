@@ -8,6 +8,7 @@ odczytuje go z prawdziwej strony sesji zamiast wyłączać zabezpieczenie.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import http.cookiejar
 import os
 import re
@@ -102,7 +103,7 @@ def main() -> int:
                 (folder / "pismo.txt").write_bytes(b"pismo glowne")
                 did = con.execute(
                     "INSERT INTO documents(case_id,title,doc_type,stored_name,original_name,file_hash) VALUES(?,?,?,?,?,?)",
-                    (first, "Pismo testowe", "Pismo procesowe", "pismo.txt", "pismo.txt", "stary-hash"),
+                    (first, "Pismo testowe", "Pismo procesowe", "pismo.txt", "pismo.txt", hashlib.sha256(b"pismo glowne").hexdigest()),
                 ).lastrowid
                 con.commit()
 

@@ -11,6 +11,7 @@ from urllib.parse import quote
 import mimetypes
 import shutil
 import sqlite3
+from rk_core.file_transactions import document_transaction
 
 class DraftsHTTPMixin:
     rk_required_services = ('DRAFTS_DIR', 'FILES_DIR', '_change_value', 'atomic_write_bytes', 'audit', 'case_read_only', 'current_request_user', 'db', 'describe_changes', 'draft_template_context', 'enqueue_document_index', 'fill_draft_template', 'immutable_audit', 'layout', 'linked_records_panel', 'render_preview', 'save_draft_version', 'serve_local_file', 'writing_tabs')
@@ -68,13 +69,13 @@ class DraftsHTTPMixin:
         title=(f.get('title') or '').strip(); a=self.current_author(f)
         if not title: return self.draft_new_page({},'Podaj tytuł projektu.')
         cid=int(f.get('case_id') or 0) or None; stored=original=''
-        if files.get('file') and files['file'][1]:
-            original=safe_filename(files['file'][0]); data=files['file'][1]; DRAFTS_DIR.mkdir(parents=True,exist_ok=True); stored=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{original}"; atomic_write_bytes(DRAFTS_DIR/stored,data)
-        status=f.get('status','Roboczy') if f.get('status','Roboczy') in {'Roboczy','Do weryfikacji','Do podpisu','Gotowy','Złożony','Archiwalny'} else 'Roboczy'
-        with db() as con:
+        with document_transaction(db,DRAFTS_DIR) as (con,tx):
+            if files.get('file') and files['file'][1]:
+                original=safe_filename(files['file'][0]); data=files['file'][1]; DRAFTS_DIR.mkdir(parents=True,exist_ok=True); stored=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{original}"; tx.write(DRAFTS_DIR/stored,data)
+            status=f.get('status','Roboczy') if f.get('status','Roboczy') in {'Roboczy','Do weryfikacji','Do podpisu','Gotowy','Złożony','Archiwalny'} else 'Roboczy'
             cur=con.execute("INSERT INTO writing_projects(case_id,title,doc_type,status,due_date,content,notes,stored_name,original_name,created_by,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(cid,title,(f.get('doc_type') or 'Pismo procesowe').strip(),status,f.get('due_date',''),f.get('content',''),f.get('notes',''),stored,original,a,a))
             audit(con,cid,'writing_project',cur.lastrowid,'Utworzono projekt pisma',f"Tytuł: {_change_value(title)}\nRodzaj: {_change_value((f.get('doc_type') or 'Pismo procesowe').strip())}\nStatus: {_change_value(status)}\nTermin: {_change_value(f.get('due_date',''))}",a)
-            save_draft_version(con,cur.lastrowid,a,'Utworzenie projektu')
+            save_draft_version(con,cur.lastrowid,a,'Utworzenie projektu',tx=tx)
         self.redirect(f'/draft/{cur.lastrowid}')
 
 
@@ -136,27 +137,26 @@ class DraftsHTTPMixin:
         save_draft_version = self.rk_runtime.save_draft_version
         a=self.current_author(f); title=(f.get('title') or '').strip()
         if not title: return self.draft_edit_page(did,'Podaj tytuł projektu.')
-        with db() as con:
+        with document_transaction(db,DRAFTS_DIR) as (con,tx):
             old=con.execute('SELECT * FROM writing_projects WHERE id=?',(did,)).fetchone()
-            if old and not con.execute('SELECT 1 FROM draft_versions WHERE project_id=? LIMIT 1',(did,)).fetchone():
-                save_draft_version(con,did,a,'Stan początkowy przed pierwszą zmianą w DEV8')
-        if not old: return self.send_error(404)
-        stored,original=old['stored_name'],old['original_name']; replaced_file=False
-        if files.get('file') and files['file'][1]:
-            original=safe_filename(files['file'][0]); data=files['file'][1]; DRAFTS_DIR.mkdir(parents=True,exist_ok=True); newstored=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{original}"; atomic_write_bytes(DRAFTS_DIR/newstored,data)
-            stored=newstored; replaced_file=True
-        cid=int(f.get('case_id') or 0) or None; status=f.get('status','Roboczy')
-        if status not in {'Roboczy','Do weryfikacji','Do podpisu','Gotowy','Złożony','Archiwalny'}: status='Roboczy'
-        newvals={'title':title,'doc_type':(f.get('doc_type') or 'Pismo procesowe').strip(),'status':status,'due_date':f.get('due_date',''),'content':f.get('content',''),'notes':f.get('notes','')}
-        details=describe_changes(old,newvals,{'title':'Tytuł','doc_type':'Rodzaj','status':'Status','due_date':'Termin','content':'Treść projektu','notes':'Notatki'},compact_fields={'content','notes'})
-        if old['case_id'] != cid:
-            details=(details+'\n'+f"• Przypisana sprawa: {_change_value(old['case_id'] or '—')} → {_change_value(cid or '—')}").strip()
-        if replaced_file:
-            details=(details+'\n'+f"• Plik: {_change_value(old['original_name'])} → {_change_value(original)}").strip()
-        with db() as con:
+            if old:
+                save_draft_version(con,did,a,'Stan przed zmianą projektu',tx=tx)
+            if not old: return self.send_error(404)
+            stored,original=old['stored_name'],old['original_name']; replaced_file=False
+            if files.get('file') and files['file'][1]:
+                original=safe_filename(files['file'][0]); data=files['file'][1]; DRAFTS_DIR.mkdir(parents=True,exist_ok=True); newstored=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{original}"; tx.write(DRAFTS_DIR/newstored,data); tx.retire(DRAFTS_DIR/old['stored_name']) if old['stored_name'] else None
+                stored=newstored; replaced_file=True
+            cid=int(f.get('case_id') or 0) or None; status=f.get('status','Roboczy')
+            if status not in {'Roboczy','Do weryfikacji','Do podpisu','Gotowy','Złożony','Archiwalny'}: status='Roboczy'
+            newvals={'title':title,'doc_type':(f.get('doc_type') or 'Pismo procesowe').strip(),'status':status,'due_date':f.get('due_date',''),'content':f.get('content',''),'notes':f.get('notes','')}
+            details=describe_changes(old,newvals,{'title':'Tytuł','doc_type':'Rodzaj','status':'Status','due_date':'Termin','content':'Treść projektu','notes':'Notatki'},compact_fields={'content','notes'})
+            if old['case_id'] != cid:
+                details=(details+'\n'+f"• Przypisana sprawa: {_change_value(old['case_id'] or '—')} → {_change_value(cid or '—')}").strip()
+            if replaced_file:
+                details=(details+'\n'+f"• Plik: {_change_value(old['original_name'])} → {_change_value(original)}").strip()
             con.execute("UPDATE writing_projects SET case_id=?,title=?,doc_type=?,status=?,due_date=?,content=?,notes=?,stored_name=?,original_name=?,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",(cid,title,newvals['doc_type'],status,newvals['due_date'],newvals['content'],newvals['notes'],stored,original,a,did))
             if details: audit(con,cid,'writing_project',did,'Edytowano projekt pisma',details,a)
-            save_draft_version(con,did,a,'Zapis projektu')
+            save_draft_version(con,did,a,'Zapis projektu',tx=tx)
         self.redirect(f'/draft/{did}')
 
 
@@ -233,17 +233,18 @@ class DraftsHTTPMixin:
         db = self.rk_runtime.db
         save_draft_version = self.rk_runtime.save_draft_version
         a=self.current_author(f)
-        with db() as con:
+        with document_transaction(db,DRAFTS_DIR) as (con,tx):
             d=con.execute('SELECT * FROM writing_projects WHERE id=?',(did,)).fetchone(); v=con.execute('SELECT * FROM draft_versions WHERE id=? AND project_id=?',(vid,did)).fetchone()
             if not d or not v: return self.send_error(404)
-            save_draft_version(con,did,a,'Stan przed przywróceniem starszej wersji')
-            stored=d['stored_name']; original=d['original_name']
+            save_draft_version(con,did,a,'Stan przed przywróceniem starszej wersji',tx=tx)
+            if d['stored_name']: tx.retire(DRAFTS_DIR/d['stored_name'])
+            stored=original=''
             if v['stored_name']:
                 src=DRAFTS_DIR/v['stored_name']
-                if src.is_file():
-                    newname=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{safe_filename(v['original_name'] or src.name)}"; shutil.copy2(src,DRAFTS_DIR/newname); stored=newname; original=v['original_name']
+                if not src.is_file(): raise RuntimeError('Brak pliku przywracanej wersji projektu.')
+                newname=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{safe_filename(v['original_name'] or src.name)}"; tx.copy(src,DRAFTS_DIR/newname); stored=newname; original=v['original_name']
             con.execute("UPDATE writing_projects SET title=?,doc_type=?,status=?,due_date=?,content=?,notes=?,stored_name=?,original_name=?,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",(v['title'],v['doc_type'],v['status'],v['due_date'],v['content'],v['notes'],stored,original,a,did))
-            save_draft_version(con,did,a,f"Przywrócono wersję v{v['version_no']}")
+            save_draft_version(con,did,a,f"Przywrócono wersję v{v['version_no']}",tx=tx)
             audit(con,d['case_id'],'writing_project',did,'Przywrócono wersję projektu',f"Wersja: v{v['version_no']}",a)
         self.redirect(f'/draft/{did}')
 
@@ -306,12 +307,14 @@ class DraftsHTTPMixin:
             if case_read_only(con,cid):
                 return self.send_html(layout('Sprawa tylko do odczytu',f"<div class='readonly-banner'>Nie można dodać projektu jako dokumentu do zablokowanej sprawy zakończonej. <a class='btn' href='/draft/{did}'>Wróć</a></div>",'drafts'),403)
         folder=FILES_DIR/f'sprawa_{cid}'; folder.mkdir(parents=True,exist_ok=True)
-        if d['stored_name'] and (DRAFTS_DIR/d['stored_name']).exists():
+        if d['stored_name']:
+            if not (DRAFTS_DIR/d['stored_name']).is_file(): raise RuntimeError('Brak pliku projektu.')
             original=d['original_name']; data=(DRAFTS_DIR/d['stored_name']).read_bytes()
         else:
             original=safe_filename((d['title'] or 'projekt')+'.txt'); data=(d['content'] or '').encode('utf-8')
-        stored=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{original}"; atomic_write_bytes(folder/stored,data)
-        with db() as con:
+        stored=f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{original}"
+        with document_transaction(db,FILES_DIR) as (con,tx):
+            tx.write(folder/stored,data)
             cur=con.execute("INSERT INTO documents(case_id,doc_date,received_date,doc_type,doc_status,title,description,stored_name,original_name,created_by,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(cid,date.today().isoformat(),'',d['doc_type'] or 'Pismo procesowe','Do podpisu',d['title'],d['notes'] or '',stored,original,a,a)); doc_id=cur.lastrowid; con.execute("UPDATE documents SET file_hash=?,ocr_status='kolejka' WHERE id=?",(sha256_bytes(data),doc_id)); audit(con,cid,'document',doc_id,'Dodano pismo z projektu',f"Tytuł: {_change_value(d['title'])}\nProjekt źródłowy: #{did}\nPlik: {_change_value(original)}\nStatus: {_change_value('Do podpisu')}",a)
             con.execute("UPDATE writing_projects SET status='Do podpisu',updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",(a,did))
         enqueue_document_index(doc_id)

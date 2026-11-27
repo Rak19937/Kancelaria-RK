@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""RK KANCELARIA 0.5.0-dev1 — Core Architecture Update.
+"""RK KANCELARIA 0.5.0-dev2.1 — Recovery and Integrity Hardening.
 
 Czytelny widok sprawy dla laika, globalna linia czasu, kalendarz i alerty,
 relacje „co z czego wynika”, generowane podsumowania oraz lokalna biblioteka prawa.
@@ -81,7 +81,7 @@ from rk_domains.inbox.worker import start_worker
 from rk_core.database import db_connection, migration_connection
 from rk_core.http import parse_multipart
 from rk_core.files import atomic_write_bytes
-from rk_dev5_snapshot import sha256_path, verify_snapshot_manifest
+from rk_dev5_snapshot import sha256_path, verify_snapshot_manifest, validate_snapshot_members
 from rk_core.diagnostics import write_exception, write_slow_request
 from rk_domains.documents.ocr import extract_document_text as _extract_document_text
 from rk_domains.cases.repository import load_external_signature_map
@@ -100,7 +100,7 @@ from rk_dev7_stability import (check_case_form, preflight_case_delete, verify_ba
 APP_NAME = "RK KANCELARIA"
 DESKTOP_MODE = os.getenv("RK_KANCELARIA_DESKTOP", "0").strip().lower() in {"1", "true", "yes", "tak"}
 APP_AUTHOR = "ROBERT KŁOSOWSKI"
-VERSION = "0.5.0-dev2"
+VERSION = "0.5.0-dev2.1"
 RK_UX6_20261108 = True
 RK_DEV7_STABILITY_20261110 = True
 RK_040_DEV5_STABILIZATION_20261108 = True
@@ -871,8 +871,9 @@ def apply_pending_restore_if_any() -> str:
         raise RuntimeError('Niekompletny snapshot: brak przygotowanych dokumentów lub projektów. Dane nietknięte.')
     from rk_core.sync_atomic import commit_staged
     from rk_core.file_transactions import recover_file_transactions
-    if (FILES_DIR.parent/'.rk_file_transactions').exists():
-        recover_file_transactions(db, FILES_DIR)
+    for root in (FILES_DIR,DRAFTS_DIR):
+        recover_file_transactions(db, root)
+    if not isinstance(meta.get('staged_hashes'),dict): raise RuntimeError('Brak manifestu przygotowanego przywracania; zaplanuj je ponownie.')
     verify_data_tree(PENDING_RESTORE_DB, PENDING_IMPORT_DOCS if full else FILES_DIR, PENDING_IMPORT_DRAFTS if full else DRAFTS_DIR, max_schema=SCHEMA_VERSION, expected=meta.get('staged_hashes'))
     import rk_sync
     DATA_DIR.mkdir(parents=True,exist_ok=True)
@@ -940,6 +941,8 @@ def init_db() -> None:
     recover_vault_journal(db,FILES_DIR)
     from rk_core.file_transactions import recover_file_transactions
     recover_file_transactions(db, FILES_DIR)
+    recover_file_transactions(db, DRAFTS_DIR)
+    verify_data_tree(DB_PATH,FILES_DIR,DRAFTS_DIR,max_schema=SCHEMA_VERSION)
     start_worker(Handler.rk_runtime)
 
 
@@ -1280,7 +1283,7 @@ def fill_draft_template(content: str, context: dict[str,str]) -> str:
     return text
 
 
-def save_draft_version(con: sqlite3.Connection, project_id: int, author: str, change_note: str='') -> int | None:
+def save_draft_version(con: sqlite3.Connection, project_id: int, author: str, change_note: str='', *, tx=None) -> int | None:
     d=con.execute('SELECT * FROM writing_projects WHERE id=?',(project_id,)).fetchone()
     if not d:
         return None
@@ -1288,14 +1291,11 @@ def save_draft_version(con: sqlite3.Connection, project_id: int, author: str, ch
     version_stored=''
     if d['stored_name']:
         src=DRAFTS_DIR/d['stored_name']
-        if src.is_file():
-            vdir=DRAFTS_DIR/f'wersje_{project_id}'; vdir.mkdir(parents=True,exist_ok=True)
-            vname=f"v{n:03d}_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{safe_filename(d['original_name'] or src.name)}"
-            dst=vdir/vname
-            try:
-                shutil.copy2(src,dst); version_stored=f'wersje_{project_id}/{vname}'
-            except Exception:
-                version_stored=''
+        if not src.is_file(): raise RuntimeError('Brak pliku projektu; nie zapisano wersji.')
+        if tx is None: raise RuntimeError('Wersjonowanie pliku wymaga transakcji.')
+        vdir=DRAFTS_DIR/f'wersje_{project_id}'
+        vname=f"v{n:03d}_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{safe_filename(d['original_name'] or src.name)}"
+        tx.copy(src,vdir/vname); version_stored=f'wersje_{project_id}/{vname}'
     cur=con.execute("INSERT INTO draft_versions(project_id,version_no,title,doc_type,status,due_date,content,notes,stored_name,original_name,change_note,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                     (project_id,n,d['title'],d['doc_type'],d['status'],d['due_date'],d['content'],d['notes'],version_stored,d['original_name'],change_note,author))
     return cur.lastrowid
@@ -1373,6 +1373,7 @@ def schedule_data_snapshot_restore(raw: bytes, source: str='snapshot', cloud_ver
     try:
         if len(raw)>512*1024*1024: return False,'Archiwum snapshotu przekracza limit 512 MB.'
         z=zipfile.ZipFile(io.BytesIO(raw),'r')
+        validate_snapshot_members(z)
         if z.getinfo('sprawnik.sqlite3').file_size>1024*1024*1024:
             return False,'Baza w snapshot przekracza limit 1 GB.'
         names=set(z.namelist())
@@ -1381,7 +1382,7 @@ def schedule_data_snapshot_restore(raw: bytes, source: str='snapshot', cloud_ver
         meta=json.loads(z.read('snapshot.json').decode('utf-8'))
         if meta.get('format')!='RK-KANCELARIA-DATA-SNAPSHOT':
             return False,'Nieprawidłowy format snapshotu RK KANCELARIA.'
-        verify_snapshot_manifest(z,meta,allow_legacy=True)
+        verify_snapshot_manifest(z,meta,allow_legacy=False)
         try: source_schema=int(meta.get('schema_version') or 0)
         except Exception: source_schema=0
         if source_schema>SCHEMA_VERSION:
@@ -1421,7 +1422,7 @@ def schedule_data_snapshot_restore(raw: bytes, source: str='snapshot', cloud_ver
             dest=root.joinpath(*parts)
             dest.parent.mkdir(parents=True,exist_ok=True)
             atomic_write_bytes(dest,z.read(info))
-        staged_hashes=verify_data_tree(PENDING_RESTORE_DB,PENDING_IMPORT_DOCS,PENDING_IMPORT_DRAFTS,max_schema=SCHEMA_VERSION)
+        staged_hashes=verify_data_tree(PENDING_RESTORE_DB,PENDING_IMPORT_DOCS,PENDING_IMPORT_DRAFTS,max_schema=SCHEMA_VERSION,expected=meta['file_sha256'])
         marker={
             'staged_hashes':staged_hashes,
             'kind':'cloud_snapshot' if cloud_version else 'data_snapshot',
@@ -1793,8 +1794,11 @@ def move_to_trash(con: sqlite3.Connection, entity_type: str, entity_id: int, aut
     for col in ('title','name','note','signature'):
         if col in keys and row[col]:
             label=str(row[col])[:240]; break
+    payload=json.loads(row_payload(row))
+    if entity_type=='document':
+        payload['_rk_versions']=[dict(v) for v in con.execute('SELECT * FROM document_versions WHERE document_id=? ORDER BY version_no',(entity_id,))]
     cur=con.execute("INSERT INTO recycle_bin(entity_type,entity_id,case_id,label,payload_json,deleted_by) VALUES(?,?,?,?,?,?)",
-                    (entity_type,entity_id,case_id,label,row_payload(row),author[:120]))
+                    (entity_type,entity_id,case_id,label,json.dumps(payload,ensure_ascii=False,default=str),author[:120]))
     con.execute(f"DELETE FROM {table} WHERE id=?",(entity_id,))
     audit(con,case_id,entity_type,entity_id,'Usunięto do kosza',label or meta[1],author)
     return cur.lastrowid
@@ -1815,7 +1819,19 @@ def restore_from_trash(con: sqlite3.Connection, trash_id: int, author: str) -> t
     names=list(data)
     vals=[data[k] for k in names]
     ph=','.join('?' for _ in names)
-    con.execute(f"INSERT INTO {table}({','.join(names)}) VALUES({ph})",vals)
+    if tr['entity_type']=='document':
+        from rk_core.snapshot_consistency import sha256_file
+        for item in [payload,*payload.get('_rk_versions',[])]:
+            name=item.get('stored_name')
+            if not name: continue
+            folder=(FILES_DIR/f"sprawa_{payload['case_id']}").resolve(); path=folder/name
+            if path.is_symlink() or folder not in path.resolve().parents or not path.is_file() or (item.get('file_hash') and sha256_file(path)!=item['file_hash']):
+                raise RuntimeError('Brak lub uszkodzony plik dokumentu w koszu.')
+    restored=con.execute(f"INSERT INTO {table}({','.join(names)}) VALUES({ph})",vals).lastrowid
+    if tr['entity_type']=='document':
+        version_cols=('version_no','stored_name','original_name','file_hash','title','description','created_by','created_at')
+        for v in payload.get('_rk_versions',[]):
+            con.execute('INSERT INTO document_versions(document_id,'+','.join(version_cols)+') VALUES('+','.join('?' for _ in range(len(version_cols)+1))+')',(restored,*(v[k] for k in version_cols)))
     con.execute("DELETE FROM recycle_bin WHERE id=?",(trash_id,))
     audit(con,tr['case_id'],tr['entity_type'],payload.get('id'),'Przywrócono z kosza',tr['label'],author)
     return True,tr['case_id']
@@ -1835,6 +1851,8 @@ def purge_old_trash() -> None:
                         if payload.get('stored_name') and payload.get('case_id'):
                             p=FILES_DIR/f"sprawa_{payload['case_id']}"/payload['stored_name']
                             tx.retire(p)
+                        for v in payload.get('_rk_versions',[]):
+                            if v.get('stored_name'): tx.retire(FILES_DIR/f"sprawa_{payload['case_id']}"/v['stored_name'])
                     except (ValueError,TypeError,KeyError):
                         raise RuntimeError("Nieprawidłowy wpis dokumentu w koszu")
                 con.execute("DELETE FROM recycle_bin WHERE id=?",(tr['id'],))

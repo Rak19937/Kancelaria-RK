@@ -56,6 +56,8 @@ def migration_connection(db_path, data_dir, maximum):
         con.execute('PRAGMA foreign_keys=ON')
         version=con.execute('PRAGMA user_version').fetchone()[0]
         if version>maximum: raise RuntimeError(f'Nowszy schemat {version}; obsługiwany maksymalnie {maximum}.')
+        from rk_core.db_identity import check_identity
+        check_identity(con,maximum,allow_empty=True)
         con.execute('PRAGMA journal_mode=WAL')
         con.execute('PRAGMA synchronous=FULL')
         con.execute('BEGIN IMMEDIATE')

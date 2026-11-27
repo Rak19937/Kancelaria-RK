@@ -423,6 +423,8 @@ def backup_destination(data_dir: Path, label: str) -> Path:
         "label": label,
     }
     (root / "backup_info.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    from rk_core.sync_atomic import seal_backup
+    seal_backup(root)
     # Pełne backupy zawierają także dokumenty, więc ograniczamy ich liczbę.
     try:
         parent = data_dir / BACKUP_DIR_NAME
@@ -459,8 +461,10 @@ def _copy_full_state_locked(source: Path, destination: Path, label: str) -> Path
     """Replace the full state with automatic rollback on caught errors."""
     source=_norm_path(source);destination=_norm_path(destination)
     if source==destination:raise SyncError('Źródło i cel to ten sam katalog.')
-    if any((p/'.rk_file_transactions').is_dir() and any((p/'.rk_file_transactions').glob('*.json')) for p in (source,destination)):
+    if any(any((p/name).glob('*.json')) for p in (source,destination) for name in ('.rk_file_transactions','.rk_draft_transactions')):
         raise SyncError('Niedokończona transakcja plików. Uruchom program w celu odzyskania danych przed synchronizacją.')
+    if any((p/'pending_restore'/'restore.json').exists() for p in (source,destination)):
+        raise SyncError('Zaplanowano przywrócenie danych. Zakończ je przed synchronizacją.')
     if pending_sync_journal(source) or pending_sync_journal(destination):
         raise SyncError('Niedokończona synchronizacja. Najpierw przywróć kopię, nie nadpisuj danych.')
     src_db=source/'sprawnik.sqlite3'
@@ -508,8 +512,10 @@ def sync(installed: str | Path, portable: str | Path, prefer: str = "auto") -> S
 
 
 def _sync_locked(inst,port,prefer):
-    if any((p/'.rk_file_transactions').is_dir() and any((p/'.rk_file_transactions').glob('*.json')) for p in (inst,port)):
+    if any(any((p/name).glob('*.json')) for p in (inst,port) for name in ('.rk_file_transactions','.rk_draft_transactions')):
         raise SyncError("Niedokończona transakcja plików. Najpierw uruchom program w celu odzyskania.")
+    if any((p/'pending_restore'/'restore.json').exists() for p in (inst,port)):
+        raise SyncError('Zaplanowano przywrócenie danych. Zakończ je przed synchronizacją.')
     if pending_sync_journal(inst) or pending_sync_journal(port):
         raise SyncError("Najpierw odzyskaj dane z niedokończonej synchronizacji.")
     si, sp = snapshot(inst), snapshot(port)

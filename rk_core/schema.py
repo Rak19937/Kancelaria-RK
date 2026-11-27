@@ -473,6 +473,8 @@ def initialize_database(db, *, schema_version, ensure_smart_schema, ensure_inbox
 
         for hook in extra_schema: hook(con)
 
+        from rk_core.db_identity import APPLICATION_ID
+        con.execute(f"PRAGMA application_id={APPLICATION_ID}")
         # Jawny numer wersji schematu przygotowuje bezpieczne migracje.
         con.execute(f"PRAGMA user_version={schema_version}")
 

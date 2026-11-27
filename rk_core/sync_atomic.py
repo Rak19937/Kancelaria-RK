@@ -15,7 +15,9 @@ import uuid
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from rk_core.files import sync_parent
+from rk_core.files import sync_parent, atomic_write_bytes
+from rk_core.snapshot_consistency import verify_data_tree
+from rk_core.schema_version import SCHEMA_VERSION
 
 JOURNAL='.rk_sync_incomplete.json'
 
@@ -46,7 +48,7 @@ def _sidecars(db):
 
 def _quiesce_sqlite(db):
     """No live database handles are allowed during state replacement."""
-    if db.exists() and any(p.exists() for p in _sidecars(db)):
+    if db.exists():
         with closing(sqlite3.connect(db,timeout=2)) as con:
             row=con.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
             if row and row[0]: raise SyncRecoveryRequired('SQLite jest nadal zajęty (WAL).')
@@ -62,70 +64,127 @@ def _quarantine_sidecars(db):
         if p.exists(): os.replace(p,p.with_name(p.name+'.recovery_'+uuid.uuid4().hex))
 
 
-def restore_from_backup(destination: Path, backup: Path, existed: dict, managed_dirs) -> None:
-    """Restore original DB and folders; backup is never modified."""
-    destination=Path(destination);backup=Path(backup)
-    if not backup.is_dir():
-        raise SyncRecoveryRequired('Nie znaleziono kopii bezpieczeństwa synchronizacji.')
-    db=destination/'sprawnik.sqlite3'
-    if existed['db']:
-        original=backup/'sprawnik.sqlite3'
-        if not original.is_file():
-            raise SyncRecoveryRequired('Backup nie zawiera wymaganej poprzedniej bazy SQLite.')
-        temp=destination/('.rk_restore_'+uuid.uuid4().hex+'.sqlite3')
-        shutil.copy2(original,temp)
-        _quarantine_sidecars(db)
-        os.replace(temp,db)
+MANIFEST = 'rk_backup_manifest.json'
+ALL_DIRS = ('dokumenty','projekty_pism')
+
+
+def _link(path):
+    return path.is_symlink() or (hasattr(path,'is_junction') and path.is_junction())
+
+
+def _state(root):
+    root=Path(root)
+    if _link(root): raise SyncRecoveryRequired('Dowiązanie katalogu danych.')
+    db=root/'sprawnik.sqlite3'
+    if _link(db): raise SyncRecoveryRequired('Dowiązanie bazy danych.')
+    present={'db':db.is_file(), **{d:(root/d).is_dir() for d in ALL_DIRS}}
+    for key,name in [('db','sprawnik.sqlite3'),*((d,d) for d in ALL_DIRS)]:
+        if _link(root/name) or ((root/name).exists() and not present[key]): raise SyncRecoveryRequired('Nieprawidłowy element danych: '+name)
+    if present['db']:
+        if any(p.exists() for p in _sidecars(db)): raise SyncRecoveryRequired('Kopia ma niezamknięty WAL/SHM/journal.')
+        hashes=verify_data_tree(db,root/'dokumenty',root/'projekty_pism',max_schema=SCHEMA_VERSION)
     else:
+        # Empty installation only. No silent loss of unmanaged files.
+        if any(p.is_file() for d in ALL_DIRS for p in (root/d).rglob('*')):
+            raise SyncRecoveryRequired('Katalog ma dokumenty, ale nie ma bazy.')
+        hashes={}
+    return {'present':present,'sha256':hashes}
+
+
+def seal_backup(backup):
+    backup=Path(backup)
+    db=backup/'sprawnik.sqlite3'
+    if db.exists(): _quiesce_sqlite(db)
+    state=_state(backup)
+    atomic_write_bytes(backup/MANIFEST,json.dumps({'format':1,**state},sort_keys=True).encode('utf-8'))
+    return state
+
+
+def _verify_backup(backup, expected):
+    backup=Path(backup)
+    if not backup.is_dir() or _link(backup): raise SyncRecoveryRequired('Brak prawidłowej kopii awaryjnej.')
+    path=backup/MANIFEST
+    if not path.is_file() or _link(path): raise SyncRecoveryRequired('Brak manifestu kopii awaryjnej; wymagane odzyskanie ręczne z zachowaniem dziennika.')
+    manifest=json.loads(path.read_text(encoding='utf-8'))
+    if manifest != {'format':1,**expected} or _state(backup)!=expected:
+        raise SyncRecoveryRequired('Niezgodny manifest lub uszkodzona kopia awaryjna.')
+    return expected
+
+
+def _copy_durable(src,dst):
+    shutil.copy2(src,dst)
+    with Path(dst).open('r+b') as f: f.flush();os.fsync(f.fileno())
+    sync_parent(dst)
+
+
+def restore_from_backup(destination, backup, expected, managed_dirs):
+    """Validate before the first mutation, stage all bytes, then validate live state."""
+    destination=Path(destination);backup=Path(backup)
+    _verify_backup(backup,expected)
+    if any(_link(destination/name) for name in ('sprawnik.sqlite3',*ALL_DIRS)):
+        raise SyncRecoveryRequired('Dowiązanie w miejscu przywracania; dane nietknięte.')
+    stage=destination/('.rk_rollback_'+uuid.uuid4().hex)
+    stage.mkdir()
+    try:
+        for name in ('sprawnik.sqlite3',*ALL_DIRS):
+            src=backup/name; dst=stage/name
+            if src.is_file(): _copy_durable(src,dst)
+            elif src.is_dir(): shutil.copytree(src,dst,copy_function=_copy_durable)
+        if _state(stage)!=expected: raise SyncRecoveryRequired('Kopia rollback zmieniła się podczas kopiowania.')
+        _verify_backup(backup,expected)
+        db=destination/'sprawnik.sqlite3'
         _quarantine_sidecars(db)
-        db.unlink(missing_ok=True)
-    for dirname in managed_dirs:
-        target=destination/dirname
-        if existed[dirname]:
-            original=backup/dirname
-            if not original.is_dir():
-                raise SyncRecoveryRequired('Backup nie zawiera poprzedniego katalogu '+dirname)
-            staged=destination/('.rk_rollback_'+uuid.uuid4().hex)
-            shutil.copytree(original,staged)
+        if expected['present']['db']:
+            os.replace(stage/'sprawnik.sqlite3',db);sync_parent(db)
+        else: db.unlink(missing_ok=True);sync_parent(db)
+        for dirname in managed_dirs:
+            target=destination/dirname
+            if _link(target): raise SyncRecoveryRequired('Dowiązanie w miejscu przywracania.')
             if target.exists():shutil.rmtree(target)
-            os.replace(staged,target)
-        elif target.exists():
-            shutil.rmtree(target)
+            if expected['present'][dirname]:os.replace(stage/dirname,target)
+            sync_parent(target)
+        if _state(destination)!=expected: raise SyncRecoveryRequired('Odtworzony stan nie odpowiada kopii awaryjnej.')
+    finally: shutil.rmtree(stage,ignore_errors=True)
 
 
 def commit_staged(destination: Path, backup: Path, staged_db: Path,
                   stage_root: Path, managed_dirs, replace_dir, verify_db) -> None:
     destination=Path(destination);backup=Path(backup);stage_root=Path(stage_root)
+    managed_dirs=tuple(managed_dirs)
+    if managed_dirs not in ((),ALL_DIRS):raise SyncRecoveryRequired('Nieznane katalogi do wymiany.')
     journal=destination/JOURNAL
-    if journal.exists():
-        raise SyncRecoveryRequired('Wykryto niedokończoną synchronizację. Najpierw przywróć backup wskazany w dzienniku.')
-    _quiesce_sqlite(destination/'sprawnik.sqlite3')
-    _quiesce_sqlite(staged_db)
-    present={'db':(destination/'sprawnik.sqlite3').exists()}
-    present.update({d:(destination/d).exists() for d in managed_dirs})
-    _journal_write(journal,{'format':'rk-sync-0.4-dev2','backup':str(backup.resolve()),
-                            'original':present,'managed_dirs':list(managed_dirs)})
+    if journal.exists():raise SyncRecoveryRequired('Wykryto niedokończoną synchronizację.')
+    _quiesce_sqlite(destination/'sprawnik.sqlite3');_quiesce_sqlite(staged_db)
+    allowed=(destination/'backup_synchronizacji').resolve()
+    if allowed not in backup.resolve().parents:raise SyncRecoveryRequired('Kopia awaryjna poza katalogiem synchronizacji.')
+    # The backup must already have been sealed at creation, not after a crash.
+    manifest=json.loads((backup/MANIFEST).read_text(encoding='utf-8'))
+    original={k:manifest[k] for k in ('present','sha256')}
+    _verify_backup(backup,original)
+    current=_state(destination)
+    if current['present']!=original['present'] or {k:v for k,v in current['sha256'].items() if k!='sprawnik.sqlite3'} != {k:v for k,v in original['sha256'].items() if k!='sprawnik.sqlite3'}:
+        raise SyncRecoveryRequired('Stan bieżący różni się od kopii awaryjnej.')
+    roots=stage_root if managed_dirs else destination
+    expected_hashes=verify_data_tree(staged_db,roots/'dokumenty',roots/'projekty_pism',max_schema=SCHEMA_VERSION)
+    if managed_dirs and not all((stage_root/d).is_dir() for d in managed_dirs):raise SyncRecoveryRequired('Brak katalogów staging.')
+    _journal_write(journal,{'format':'rk-sync-dev2.1','backup':str(backup.resolve()),'original':original,'managed_dirs':list(managed_dirs)})
     try:
         dbtmp=destination/('.rk_sync_'+uuid.uuid4().hex+'.sqlite3')
         try:
-            shutil.copy2(staged_db,dbtmp)
-            os.replace(dbtmp,destination/'sprawnik.sqlite3')
-        finally:
-            dbtmp.unlink(missing_ok=True)
+            _copy_durable(staged_db,dbtmp);os.replace(dbtmp,destination/'sprawnik.sqlite3');sync_parent(destination/'sprawnik.sqlite3')
+        finally:dbtmp.unlink(missing_ok=True)
         for dirname in managed_dirs:
-            replace_dir(stage_root/dirname,destination/dirname)
+            replace_dir(stage_root/dirname,destination/dirname);sync_parent(destination/dirname)
         ok,why=verify_db(destination/'sprawnik.sqlite3')
-        if not ok:raise SyncRecoveryRequired('Baza po synchronizacji nie przeszła kontroli integralności: '+str(why))
+        if not ok:raise SyncRecoveryRequired('Baza po synchronizacji nie przeszła kontroli: '+str(why))
+        if _state(destination)['sha256']!=expected_hashes:raise SyncRecoveryRequired('Odtworzony stan nie odpowiada staging.')
     except Exception as exc:
-        try:
-            restore_from_backup(destination,backup,present,managed_dirs)
+        try:restore_from_backup(destination,backup,original,managed_dirs)
         except Exception as restore_error:
-            raise SyncRecoveryRequired('NIE OTWIERAJ RK KANCELARIA. Nie udało się przywrócić stanu po błędzie synchronizacji: '
-                                       +str(restore_error)+'; kopia: '+str(backup)) from exc
-        journal.unlink(missing_ok=True)
+            raise SyncRecoveryRequired('NIE OTWIERAJ RK KANCELARIA. Nie udało się odzyskać stanu; dziennik zachowano: '+str(restore_error)) from exc
+        journal.unlink();sync_parent(journal)
         raise SyncRecoveryRequired('Synchronizacja przerwana; automatycznie przywrócono poprzednie dane. Przyczyna: '+str(exc)) from exc
-    else:
-        journal.unlink(missing_ok=True)
+    else:journal.unlink();sync_parent(journal)
 
 
 def recover_interrupted(data_dir: Path) -> str:
@@ -139,7 +198,7 @@ def _recover_interrupted_locked(data_dir):
     journal=data_dir/JOURNAL
     if not journal.is_file():return 'Brak niedokończonej synchronizacji.'
     meta=json.loads(journal.read_text(encoding='utf-8'))
-    if meta.get('format')!='rk-sync-0.4-dev2':
+    if meta.get('format')!='rk-sync-dev2.1':
         raise SyncRecoveryRequired('Nieznana wersja dziennika; odtwórz ręcznie z backupu.')
     backup=Path(meta['backup']).resolve()
     allowed=(data_dir/'backup_synchronizacji').resolve()

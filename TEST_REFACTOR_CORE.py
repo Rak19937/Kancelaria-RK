@@ -16,6 +16,9 @@ from rk_core.snapshot_consistency import capture_snapshot, verify_restorable_dat
 from rk_domains.ocr import worker as w
 
 SCHEMA='''
+CREATE TABLE cases(id INTEGER PRIMARY KEY,title TEXT,signature TEXT);
+CREATE TABLE tasks(id INTEGER PRIMARY KEY,case_id INT,title TEXT);
+CREATE TABLE users(id INTEGER PRIMARY KEY,username TEXT,password_hash TEXT,password_salt TEXT);
 CREATE TABLE user_sessions(id INTEGER PRIMARY KEY);
 CREATE TABLE app_settings(key TEXT PRIMARY KEY,value TEXT);
 CREATE TABLE documents(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,title TEXT,original_name TEXT,stored_name TEXT,file_hash TEXT DEFAULT '',extracted_text TEXT DEFAULT '',indexed_at TEXT DEFAULT '',ocr_used INTEGER DEFAULT 0,ocr_status TEXT DEFAULT '',ocr_language TEXT DEFAULT '');
