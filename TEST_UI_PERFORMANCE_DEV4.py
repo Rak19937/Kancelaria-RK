@@ -26,7 +26,7 @@ def get(url: str) -> tuple[int, str, dict[str, str]]:
 
 
 def main() -> int:
-    source = (ROOT / "app.py").read_text(encoding="utf-8")
+    source = (ROOT / "rk_domains/http_calendar.py").read_text(encoding="utf-8")
     nav_source = (ROOT / "rk_navigation.py").read_text(encoding="utf-8")
     css = (ROOT / "assets" / "rk_app.css").read_text(encoding="utf-8")
     assert ".calendar-grid" in css and "repeat(7,minmax(0,1fr))" in css

@@ -14,6 +14,7 @@ class CombinedUpdateTests(unittest.TestCase):
         cls.source = (ROOT / 'app.py').read_text(encoding='utf-8')
         cls.schema = (ROOT / 'rk_core/schema.py').read_text(encoding='utf-8')
         cls.tree = ast.parse(cls.source, filename='app.py')
+        cls.domain_source = '\n'.join(p.read_text(encoding='utf-8') for p in sorted((ROOT/'rk_domains').glob('http_*.py')))
 
     def test_compile(self):
         ast.parse(self.source, filename='app.py')
@@ -47,7 +48,7 @@ class CombinedUpdateTests(unittest.TestCase):
             "href='/document/{did}/links'",
         ):
             with self.subTest(app_marker=marker):
-                self.assertIn(marker, self.source)
+                self.assertIn(marker, self.source + self.domain_source)
         self.assertEqual(GET_ROUTES['/powers'], ('powers_page', 'q'))
         self.assertEqual(GET_ROUTES['/inbox'], ('inbox_page', ''))
         self.assertEqual(GET_ROUTES['/workflow'], ('action_center_page', ''))
@@ -55,7 +56,7 @@ class CombinedUpdateTests(unittest.TestCase):
     def test_neutral_placeholders(self):
         for marker in ('np. Klient A', 'np. pilne, do analizy, termin', 'Fikcyjne dane demonstracyjne'):
             with self.subTest(marker=marker):
-                self.assertIn(marker, self.source)
+                self.assertIn(marker, self.source + self.domain_source)
 
     def test_no_old_personal_demo(self):
         head = self.source.split('def seed_demo(con: sqlite3.Connection) -> None:', 1)[1].split('def esc(s) -> str:', 1)[0]

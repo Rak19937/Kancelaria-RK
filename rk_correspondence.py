@@ -6,6 +6,7 @@ portali sądowych ani wyliczania terminów prawnych. Daty oczekiwanej odpowiedzi
 są wyłącznie datami kontrolnymi wpisanymi przez użytkownika.
 """
 from __future__ import annotations
+from rk_core.runtime import require_runtime
 
 import html
 import re
@@ -123,7 +124,7 @@ def _status_label(row):
 
 class CorrespondenceMixin:
     def _corr_app(self):
-        return sys.modules[type(self).__module__]
+        return require_runtime(self)
 
     def _corr_error(self, message, code=400, target='/correspondence'):
         a = self._corr_app()

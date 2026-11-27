@@ -220,13 +220,13 @@ class InstallerTests(unittest.TestCase):
         self.assertNotIn('shutil.rmtree',script)
     def test_workflow_has_guards(self):
         workflow=(ROOT/'.github/workflows/aktualizacja-dev5.yml').read_text('utf-8')
-        if 'ZASTOSUJ_DEV7.py' not in workflow:
-            self.skipTest('Workflow DEV7 wgrywany jako ostatni.')
-        for item in ('ZASTOSUJ_DEV7.py','TEST_RK_DEV7.py','AUDYT_I_TESTY_RK_040_DEV2.py',
-                     'RK_KANCELARIA_PORTABLE.spec'):
+        # The new source-build pipeline must not mutate source or push commits.
+        for item in ('contents: read','TEST_REFACTOR_CORE','TEST_REFACTOR_RUNTIME',
+                     'TEST_REFACTOR_HTTP','TEST_*.py','RK_KANCELARIA_PORTABLE.spec'):
             self.assertIn(item,workflow)
-        for line in workflow.splitlines():
-            if 'git add --' in line:self.assertNotIn('.github/workflows',line)
+        for item in ('ZASTOSUJ_DEV7.py','git add --','git push','contents: write'):
+            self.assertNotIn(item,workflow)
+
 
 
 if __name__=='__main__':unittest.main(verbosity=2)

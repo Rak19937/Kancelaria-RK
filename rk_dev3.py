@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """RK KANCELARIA dev3: web UI for stages, hours, encrypted vault and integrations."""
 from __future__ import annotations
+from rk_core.runtime import require_runtime
 import html
 import os
 import re
@@ -27,7 +28,7 @@ def cases_select(rows, name='case_id', selected=None):
 
 class Dev3Mixin:
     def _dev3_app(self):
-        return sys.modules[type(self).__module__]
+        return require_runtime(self)
 
     def _dev3_me(self):
         user=self._dev3_app().current_request_user()

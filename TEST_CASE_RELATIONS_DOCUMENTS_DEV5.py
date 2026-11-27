@@ -55,7 +55,7 @@ def authorize_test_client(opener, base):
 
 
 def main() -> int:
-    source = (ROOT / "app.py").read_text(encoding="utf-8")
+    source = (ROOT / "rk_domains/http_cases.py").read_text(encoding="utf-8") + (ROOT / "rk_domains/http_documents.py").read_text(encoding="utf-8")
     assert "('relations','Powiązania'" in source
     assert 'name="attachments[]" multiple' in source
     assert "backup_przed_usunieciem_sprawy" in source

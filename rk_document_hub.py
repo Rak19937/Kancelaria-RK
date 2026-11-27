@@ -5,6 +5,7 @@ Brak kopiowania plików. Wiele spraw wskazuje ten sam dokument.
 Żadnych zmian w danych istniejących dokumentów podczas migracji schematu.
 """
 from __future__ import annotations
+from rk_core.runtime import require_runtime
 
 import html
 import sqlite3
@@ -45,7 +46,7 @@ def ensure_document_hub_schema(con: sqlite3.Connection) -> None:
 
 class DocumentHubMixin:
     def _hub_app(self):
-        return sys.modules[type(self).__module__]
+        return require_runtime(self)
 
     def _hub_error(self, message: str, status: int = 400, target: str = '/documents'):
         a = self._hub_app()

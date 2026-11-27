@@ -3,6 +3,7 @@
 Bez usług sieciowych; żadnych automatycznych decyzji procesowych.
 """
 from __future__ import annotations
+from rk_core.runtime import require_runtime
 import calendar
 import html
 import re
@@ -19,7 +20,7 @@ def esc(x):
 
 
 def _app(obj):
-    return sys.modules[type(obj).__module__]
+    return require_runtime(obj)
 
 
 

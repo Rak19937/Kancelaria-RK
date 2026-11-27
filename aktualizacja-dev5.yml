@@ -1,0 +1,94 @@
+# Retained filename for old workflow links. No source patches, no automatic commits.
+name: RK KANCELARIA - direct source build (0.5)
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches: [main, 'refactor/**']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify-and-build:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          architecture: x64
+          cache: pip
+      - name: Dependencies
+        run: python -m pip install -r requirements.txt -r requirements_desktop.txt "pyinstaller>=6.10,<7"
+      - name: Compile the committed runtime
+        shell: pwsh
+        run: |
+          python -m py_compile app.py desktop.py
+          if ($LASTEXITCODE -ne 0) { throw 'Syntax error' }
+          python -m compileall -q rk_core rk_domains
+          if ($LASTEXITCODE -ne 0) { throw 'Syntax error' }
+      - name: New regression and runtime integration tests
+        shell: pwsh
+        run: |
+          python -m unittest -v TEST_REFACTOR_CORE TEST_REFACTOR_RUNTIME TEST_REFACTOR_HTTP
+          if ($LASTEXITCODE -ne 0) { throw 'Refactor regression' }
+      - name: Existing functional and security tests
+        shell: pwsh
+        run: |
+          $tests = Get-ChildItem -File -Filter 'TEST_*.py' | Sort-Object Name | Where-Object { $_.Name -notlike 'TEST_REFACTOR_*' }
+          foreach ($t in $tests) {
+            python -X utf8 $t.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Regression: $($t.Name)" }
+          }
+      - name: Navigation and static audit
+        shell: pwsh
+        run: |
+          node TEST_NAV_DEV3_NODE.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Navigation regression' }
+          python -X utf8 AUDYT_I_TESTY_RK_040_DEV2.py --skip-tests --out RAPORT_CI_STATYCZNY.json
+          if ($LASTEXITCODE -ne 0) { throw 'Syntax audit failed' }
+          python -X utf8 RK_DEV5_AUDYT_REPO.py --root . --out RAPORT_CI_BEZPIECZENSTWO.json
+          if ($LASTEXITCODE -ne 0) { throw 'Repository audit failed' }
+          python -c "from PySide6.QtWebEngineWidgets import QWebEngineView"
+          if ($LASTEXITCODE -ne 0) { throw 'Qt WebEngine missing' }
+      - name: Build Windows Portable from committed source
+        shell: pwsh
+        run: |
+          python -X utf8 -m PyInstaller --noconfirm --clean RK_KANCELARIA_PORTABLE.spec
+          if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
+          $out = 'dist/RK KANCELARIA PORTABLE'
+          $exe = Join-Path $out 'RK KANCELARIA.exe'
+          if (-not (Test-Path $exe)) { throw 'EXE missing' }
+          New-Item -ItemType Directory -Force -Path "$out/Data" | Out-Null
+          if ((Get-ChildItem "$out/Data" -Force | Measure-Object).Count -ne 0) { throw 'Unexpected Data contents' }
+          Set-Content "$out/portable.flag" 'RK KANCELARIA PORTABLE' -Encoding ascii
+          foreach ($f in @('README_TRUE_PORTABLE.txt','LICENSE.txt','SYNCHRONIZUJ.bat','SYNCHRONIZUJ.vbs','SPRAWDZ_POCHODZENIE.py')) {
+            Copy-Item -LiteralPath $f -Destination "$out/$f" -Force
+          }
+          $p = Start-Process -FilePath (Resolve-Path $exe).Path -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "EXE self-test: $($p.ExitCode)" }
+          if ((Get-Item $exe).VersionInfo.ProductName -ne 'RK KANCELARIA') { throw 'Bad EXE metadata' }
+          $root = (Resolve-Path $out).Path
+          $items = Get-ChildItem $root -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]Data[\\/]' -and $_.Name -ne 'SHA256SUMS.txt' } | Sort-Object FullName
+          $lines = foreach ($item in $items) {
+            $rel = [System.IO.Path]::GetRelativePath($root,$item.FullName).Replace('\','/')
+            $hash = (Get-FileHash -Algorithm SHA256 $item.FullName).Hash.ToLowerInvariant()
+            "$hash  $rel"
+          }
+          [System.IO.File]::WriteAllLines((Join-Path $root 'SHA256SUMS.txt'),[string[]]$lines,[System.Text.UTF8Encoding]::new($false))
+          python SPRAWDZ_POCHODZENIE.py "$out"
+          if ($LASTEXITCODE -ne 0) { throw 'Checksum verification failed' }
+          Compress-Archive -Path "$out/*" -DestinationPath 'RK_KANCELARIA_050_DEV1_PORTABLE.zip' -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RK-KANCELARIA-050-DEV1-TEST-ONLY
+          path: RK_KANCELARIA_050_DEV1_PORTABLE.zip
+          if-no-files-found: error
+          retention-days: 30

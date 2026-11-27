@@ -120,6 +120,8 @@ def layout(title,body,key=''):
     return body
 
 class Dummy(cf.CaseflowMixin):
+    from rk_core.runtime import RuntimeServices
+    rk_runtime = RuntimeServices(globals())
     def __init__(self):self.sent=None;self.redirected=None
     def send_html(self,body,status=200):self.sent=(body,status)
     def send_error(self,code):self.sent=('error',code)

@@ -27,7 +27,7 @@ from rk_domains.inbox.service import stage_inbox_upload
 class SecurityTests(unittest.TestCase):
     def test_schema_constant_used_by_sync(self):
         import rk_sync
-        self.assertEqual(SCHEMA_VERSION,332)
+        self.assertEqual(SCHEMA_VERSION,333)
         self.assertEqual(rk_sync.SCHEMA_VERSION,SCHEMA_VERSION)
 
     def test_https_required_outside_loopback(self):
@@ -111,7 +111,7 @@ class WorkerTests(unittest.TestCase):
                 con.execute('''CREATE TABLE inbox_items(id INTEGER PRIMARY KEY,original_name TEXT,stored_name TEXT,file_hash TEXT,
                     extracted_text TEXT,ocr_status TEXT,ocr_used INTEGER,ocr_language TEXT,suggestions_json TEXT,created_by TEXT,
                     status TEXT DEFAULT 'pending')''')
-                con.execute('CREATE TABLE documents(id INTEGER PRIMARY KEY)')
+                con.execute("CREATE TABLE documents(id INTEGER PRIMARY KEY, stored_name TEXT DEFAULT '', ocr_status TEXT DEFAULT '', indexed_at TEXT DEFAULT '')")
                 ensure_async_schema(con)
                 con.commit()
             @contextlib.contextmanager
@@ -145,6 +145,8 @@ class WorkerTests(unittest.TestCase):
                 self.assertIn('14 dni',row['extracted_text'])
                 self.assertEqual(row['status'],'pending')
                 self.assertEqual(con.execute('SELECT COUNT(*) FROM documents').fetchone()[0],0)
+            from rk_domains.ocr.worker import stop_worker
+            self.assertTrue(stop_worker())
 
 
 if __name__=='__main__':unittest.main(verbosity=2)

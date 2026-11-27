@@ -6,6 +6,7 @@ Propozycje powstają regułowo na podstawie dostępnego tekstu dokumentu/projekt
 Dopiero świadome zatwierdzenie tworzy zadanie, a odrzucenie nie tworzy niczego.
 """
 from __future__ import annotations
+from rk_core.runtime import require_runtime
 
 import hashlib
 import html
@@ -157,7 +158,7 @@ def ensure_action_center_schema(con):
 
 class ActionCenterMixin:
     def _center_app(self):
-        return sys.modules[type(self).__module__]
+        return require_runtime(self)
 
     def _center_error(self, message, status=400, return_to='/workflow'):
         app = self._center_app()

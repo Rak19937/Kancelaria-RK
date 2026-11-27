@@ -5,6 +5,7 @@ Nie stanowi automatycznej analizy prawnej: nie oblicza terminów, nie przypisuje
 sprawy i nie tworzy zadań bez wyraźnego zatwierdzenia formularza.
 """
 from __future__ import annotations
+from rk_core.runtime import require_runtime
 
 import hashlib
 import html
@@ -79,7 +80,7 @@ class InboxMixin:
 
     # Użycie type(self).__module__ zamiast import app chroni tryb __main__ (Portable).
     def _app(self):
-        return sys.modules[type(self).__module__]
+        return require_runtime(self)
 
     def _inbox_error(self, message: str, status: int = 400, target: str = '/inbox'):
         a = self._app()

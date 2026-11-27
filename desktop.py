@@ -136,9 +136,6 @@ def _postclose_sync() -> None:
 
 
 # Pre-sync musi nastąpić przed importem app.py, zanim backend otworzy bazę.
-if '--self-test' not in sys.argv and not _prestart_sync():
-    raise SystemExit(4)
-
 import app  # noqa: E402
 
 LOG_PATH = app.DATA_DIR / 'rk_kancelaria_desktop.log'
@@ -165,6 +162,7 @@ def message_box(title: str, text: str, error: bool = False) -> None:
 
 
 def prepare_backend():
+    app.prepare_runtime()
     # Usuń znacznik z poprzedniego uruchomienia. W trybie Qt jest on używany
     # przez przycisk „Zamknij program” na ekranie logowania.
     try: app.DESKTOP_EXIT_FLAG.unlink(missing_ok=True)
@@ -174,6 +172,7 @@ def prepare_backend():
     if restore_msg: log(restore_msg)
     if recovery_msg: log(recovery_msg)
     app.init_db(); app.purge_old_trash(); app.ensure_daily_backup()
+    status,info=app.ensure_full_daily_backup(); log(f"Pełny backup: {status} — {info}")
     try: app.VERSION_MARKER.write_text(app.VERSION,encoding='utf-8')
     except OSError: pass
     server=app.AppServer(('127.0.0.1',0),app.Handler)
@@ -215,6 +214,7 @@ def self_test() -> int:
         traceback.print_exc(); return 1
     finally:
         if server is not None: stop_backend(server)
+        app.stop_worker()
         if _SELFTEST_DIR is not None:
             try: shutil.rmtree(_SELFTEST_DIR, ignore_errors=True)
             except Exception: pass
@@ -222,6 +222,7 @@ def self_test() -> int:
 
 def main() -> int:
     if '--self-test' in sys.argv: return self_test()
+    if not _prestart_sync(): return 4
     try:
         from PySide6.QtCore import QTimer, QUrl, Qt
         from PySide6.QtGui import QIcon, QDesktopServices
@@ -309,10 +310,13 @@ def main() -> int:
         win=MainWindow(); rc=qtapp.exec()
         # GUI już nie działa; dopiero teraz bezpiecznie zatrzymujemy backend i robimy backup.
         time.sleep(.15)
+        stop_backend(server); server=None
+        app.stop_worker()
         try:
             when,path=app.create_shutdown_backup(); log(f'Backup przy zamykaniu: {when} {path}')
+            status,info=app.ensure_full_daily_backup(refresh=True); log(f'Pełny backup: {status} — {info}')
         except Exception as exc: log('Backup przy zamykaniu — błąd: '+repr(exc))
-        stop_backend(server); server=None; log('Zamknięto Desktop Qt.')
+        log('Zamknięto Desktop Qt.')
         try:
             import rk_sync
             rk_sync.release_app_lock(app.DATA_DIR); app_lock_acquired=False
@@ -322,9 +326,10 @@ def main() -> int:
     except Exception as exc:
         details=''.join(traceback.format_exception(type(exc),exc,exc.__traceback__)); log(details)
         if server is not None:
+            stop_backend(server)
+            app.stop_worker()
             try: app.create_shutdown_backup()
             except Exception: pass
-            stop_backend(server)
         if app_lock_acquired:
             try:
                 import rk_sync

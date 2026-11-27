@@ -1,3 +1,11 @@
+# RK KANCELARIA 0.5.0-dev1 — experimental source build
+
+**Nie wdrażać na rzeczywistych danych bez pełnych testów.** Nowe wydania powstają bezpośrednio z kompletnego kodu w Git; historyczne skrypty ZASTOSUJ/PATCH/AKTUALIZACJA służą wyłącznie do odtwarzania starych testów. Nie uruchamiać ich na tej wersji. Zobacz `REFACTOR_DEV1.md` i `RAPORT_REFACTOR.json`.
+
+---
+
+## Dokumentacja wcześniejszej wersji (historyczna)
+
 # RK KANCELARIA 0.3.6-dev1
 
 **CASE WORKSPACE** — zakładkowy warsztat prowadzenia sprawy.

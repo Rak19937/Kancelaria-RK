@@ -227,8 +227,9 @@ class BackupTests(unittest.TestCase):
 
     def test_plain_snapshot_download_route_requires_password(self):
         text=Path(__file__).with_name('app.py').read_text('utf-8')
-        self.assertIn('VERSION = "0.4.0-dev5"',text)
-        self.assertIn('def full_snapshot_download_encrypted',text)
+        self.assertIn('VERSION = "0.5.0-dev1"',text)
+        backup_module=Path(__file__).with_name('rk_domains')/'http_backups.py'
+        self.assertIn('def full_snapshot_download_encrypted',backup_module.read_text('utf-8'))
         self.assertIn('SESSION_CACHE_SECONDS = 0.0',text)
         self.assertIn('verify_snapshot_manifest(z,meta,allow_legacy=True)',text)
 

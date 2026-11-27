@@ -5,6 +5,7 @@ Nie używa usług sieciowych i nie wydaje ocen prawnych. Zależności są jawnie
 zatwierdzane przez człowieka; automatyczne sortowanie nie zmienia dat źródłowych.
 """
 from __future__ import annotations
+from rk_core.runtime import require_runtime
 
 import html
 import re
@@ -21,7 +22,7 @@ def esc(value):
 
 
 def _app(handler):
-    return sys.modules[type(handler).__module__]
+    return require_runtime(handler)
 
 
 def _table(con, name):

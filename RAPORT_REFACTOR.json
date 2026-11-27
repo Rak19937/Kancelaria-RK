@@ -1,0 +1,419 @@
+{
+  "moved_count": 166,
+  "moved_methods": [
+    "today_page",
+    "_quick_case_and_user_options",
+    "quick_add_page",
+    "deadline_page",
+    "clear_case_next_date",
+    "deadline_create",
+    "quick_event_add",
+    "quick_note_add",
+    "quick_document_add",
+    "case_next_action",
+    "dashboard",
+    "case_next_action_complete",
+    "process_event_add",
+    "process_event_toggle",
+    "process_event_delete",
+    "process_event_edit",
+    "process_event_update",
+    "case_history_page",
+    "cases",
+    "case_new",
+    "case_create",
+    "_smart_label_map",
+    "case_strategy_update",
+    "case_assertion_add",
+    "case_assertion_update",
+    "case_assertion_delete",
+    "case_evidence_add",
+    "case_evidence_delete",
+    "case_claim_add",
+    "case_claim_update",
+    "case_claim_delete",
+    "document_event_add",
+    "document_event_delete",
+    "case_view",
+    "case_workspace",
+    "case_view_simple",
+    "calendar_page",
+    "law_page",
+    "alert_create",
+    "alert_toggle",
+    "alert_delete",
+    "smart_link_add",
+    "smart_link_delete",
+    "law_update",
+    "law_add_eli",
+    "case_law_link_add",
+    "case_law_link_delete",
+    "document_deadline_suggest",
+    "deadline_suggestion_accept",
+    "case_view_advanced",
+    "case_edit",
+    "case_update",
+    "case_delete_confirm",
+    "case_delete",
+    "case_pin_toggle",
+    "case_duplicate",
+    "external_signature_add",
+    "external_signature_edit",
+    "external_signature_update",
+    "external_signature_delete",
+    "relation_add",
+    "relation_edit",
+    "relation_update",
+    "relation_delete",
+    "party_edit",
+    "party_update",
+    "event_edit",
+    "event_update",
+    "task_edit",
+    "task_update",
+    "document_edit",
+    "document_update",
+    "document_version_restore",
+    "party_add",
+    "event_add",
+    "task_add",
+    "task_add_global",
+    "document_add",
+    "task_toggle",
+    "task_delete",
+    "event_delete",
+    "party_delete",
+    "document_delete",
+    "document_missing_page",
+    "_preview_text_now",
+    "document_view",
+    "document_file",
+    "document_relocate",
+    "document_open_default",
+    "document_open_folder",
+    "saved_views_page",
+    "saved_view_save",
+    "saved_view_delete",
+    "_save_view_form",
+    "tasks_page",
+    "documents_page",
+    "note_add",
+    "note_delete",
+    "history_page",
+    "trash_page",
+    "trash_restore",
+    "trash_purge",
+    "backups_page",
+    "data_import_installed",
+    "backup_restore_schedule",
+    "recovery_page",
+    "recovery_check",
+    "recovery_test_restore",
+    "manual_backup_now",
+    "full_snapshot_download",
+    "full_snapshot_download_encrypted",
+    "full_snapshot_import",
+    "cloud_page",
+    "cloud_config_update",
+    "cloud_check",
+    "cloud_push",
+    "cloud_pull",
+    "tags_page",
+    "case_export_page",
+    "case_export_pdf",
+    "search_page",
+    "entities_page",
+    "entity_form",
+    "entity_new_page",
+    "entity_create",
+    "entity_edit_page",
+    "entity_update",
+    "entity_view",
+    "case_entity_add",
+    "case_entity_delete",
+    "checklists_page",
+    "checklist_template_create",
+    "checklist_template_delete",
+    "case_checklist_apply",
+    "case_checklist_add",
+    "checklist_item_toggle",
+    "checklist_item_delete",
+    "case_unlock",
+    "case_lock",
+    "case_reopen",
+    "ocr_install_start",
+    "document_pdf_page",
+    "draft_case_options",
+    "drafts_page",
+    "draft_new_page",
+    "draft_create",
+    "draft_view",
+    "draft_edit_page",
+    "draft_update",
+    "draft_templates_page",
+    "draft_template_create",
+    "draft_template_delete",
+    "draft_from_template",
+    "draft_version_restore",
+    "draft_inline_file",
+    "unified_preview_asset",
+    "draft_download",
+    "draft_archive",
+    "draft_to_document",
+    "reindex_documents",
+    "encrypted_backup",
+    "case_export_package",
+    "case_import_page",
+    "case_import",
+    "dashboard_notifications",
+    "backup"
+  ],
+  "kept_methods": {
+    "_case_tab_url": "security/static",
+    "_claim_values": "security/static",
+    "ensure_case_editable": "security/static",
+    "immutable_audit_page": "security/static",
+    "security_page": "security/static",
+    "security_key_update": "security/static"
+  },
+  "domains": {
+    "calendar": 2,
+    "tasks": 21,
+    "workspace": 7,
+    "cases": 62,
+    "documents": 20,
+    "law": 7,
+    "search": 6,
+    "backups": 17,
+    "entities": 8,
+    "drafts": 16
+  },
+  "original_app_lines": 7097,
+  "refactored_app_lines": 3199,
+  "base": "166c48e88b341df8bda33bc12a0c9db65198dd20",
+  "version": "0.5.0-dev1",
+  "compiled_runtime_files": 77,
+  "status": "integrated; local Linux tests passed; Windows validation pending",
+  "tests": {
+    "python_scripts_passed": 42,
+    "unittest_passed": 329,
+    "standalone_scripts_passed": 6,
+    "node_navigation": "PASS",
+    "real_tesseract_both_sources": "PASS",
+    "base_332_to_333": "PASS",
+    "http_full_restore": "PASS",
+    "windows_portable": "NOT RUN",
+    "results": [
+      {
+        "file": "TEST_ACTION_CENTER.py",
+        "result": "PASS",
+        "unittest_count": 13
+      },
+      {
+        "file": "TEST_AKTUALIZACJA_ZBIORCZA.py",
+        "result": "PASS",
+        "unittest_count": 5
+      },
+      {
+        "file": "TEST_ARCHITEKTURA_0310.py",
+        "result": "PASS",
+        "unittest_count": 10
+      },
+      {
+        "file": "TEST_ARCHITEKTURA_040.py",
+        "result": "PASS",
+        "unittest_count": 11
+      },
+      {
+        "file": "TEST_CASEFLOW.py",
+        "result": "PASS",
+        "unittest_count": 30
+      },
+      {
+        "file": "TEST_CASE_CATEGORIES.py",
+        "result": "PASS",
+        "unittest_count": 10
+      },
+      {
+        "file": "TEST_CASE_RELATIONS_DOCUMENTS_DEV5.py",
+        "result": "PASS",
+        "unittest_count": null
+      },
+      {
+        "file": "TEST_CASE_WORKSPACE.py",
+        "result": "PASS",
+        "unittest_count": null
+      },
+      {
+        "file": "TEST_CLOSED_CASE_ACTIONS_DEV6.py",
+        "result": "PASS",
+        "unittest_count": null
+      },
+      {
+        "file": "TEST_DOCUMENT_HUB.py",
+        "result": "PASS",
+        "unittest_count": 7
+      },
+      {
+        "file": "TEST_INBOX_FIX_0310.py",
+        "result": "PASS",
+        "unittest_count": 5
+      },
+      {
+        "file": "TEST_INBOX_REVIEW.py",
+        "result": "PASS",
+        "unittest_count": 13
+      },
+      {
+        "file": "TEST_INTEGRACJA_CASEFLOW.py",
+        "result": "PASS",
+        "unittest_count": 3
+      },
+      {
+        "file": "TEST_INTEGRACJA_KATEGORII.py",
+        "result": "PASS",
+        "unittest_count": 2
+      },
+      {
+        "file": "TEST_INTEGRACJA_NAWIGACJI.py",
+        "result": "PASS",
+        "unittest_count": 1
+      },
+      {
+        "file": "TEST_INTEGRACJA_PACZKI_0310.py",
+        "result": "PASS",
+        "unittest_count": 5
+      },
+      {
+        "file": "TEST_KORESPONDENCJE.py",
+        "result": "PASS",
+        "unittest_count": 17
+      },
+      {
+        "file": "TEST_MIGRATOR_040.py",
+        "result": "PASS",
+        "unittest_count": 3
+      },
+      {
+        "file": "TEST_MIGRATOR_040_DEV2.py",
+        "result": "PASS",
+        "unittest_count": 2
+      },
+      {
+        "file": "TEST_MIGRATOR_040_DEV3.py",
+        "result": "PASS",
+        "unittest_count": 2
+      },
+      {
+        "file": "TEST_NAWIGACJA.py",
+        "result": "PASS",
+        "unittest_count": 12
+      },
+      {
+        "file": "TEST_PATCH_RK_040_DEV2_ALL.py",
+        "result": "PASS",
+        "unittest_count": 5
+      },
+      {
+        "file": "TEST_PATCH_UX_039.py",
+        "result": "PASS",
+        "unittest_count": 7
+      },
+      {
+        "file": "TEST_REFACTOR_CORE.py",
+        "result": "PASS",
+        "unittest_count": 16
+      },
+      {
+        "file": "TEST_REFACTOR_HTTP.py",
+        "result": "PASS",
+        "unittest_count": 2
+      },
+      {
+        "file": "TEST_REFACTOR_RUNTIME.py",
+        "result": "PASS",
+        "unittest_count": 3
+      },
+      {
+        "file": "TEST_RK_DEV3.py",
+        "result": "PASS",
+        "unittest_count": 12
+      },
+      {
+        "file": "TEST_RK_DEV3_POLISH.py",
+        "result": "PASS",
+        "unittest_count": 6
+      },
+      {
+        "file": "TEST_RK_DEV4.py",
+        "result": "PASS",
+        "unittest_count": 12
+      },
+      {
+        "file": "TEST_RK_DEV5.py",
+        "result": "PASS",
+        "unittest_count": 17
+      },
+      {
+        "file": "TEST_RK_DEV5_CI.py",
+        "result": "PASS",
+        "unittest_count": 5
+      },
+      {
+        "file": "TEST_RK_DEV5_SECURITY.py",
+        "result": "PASS",
+        "unittest_count": 13
+      },
+      {
+        "file": "TEST_RK_DEV7.py",
+        "result": "PASS",
+        "unittest_count": 22
+      },
+      {
+        "file": "TEST_RK_UX6.py",
+        "result": "PASS",
+        "unittest_count": 15
+      },
+      {
+        "file": "TEST_STABILIZACJA.py",
+        "result": "PASS",
+        "unittest_count": 3
+      },
+      {
+        "file": "TEST_STABILIZACJA_040_DEV2.py",
+        "result": "PASS",
+        "unittest_count": 7
+      },
+      {
+        "file": "TEST_TRUE_PORTABLE_PATHS.py",
+        "result": "PASS",
+        "unittest_count": null
+      },
+      {
+        "file": "TEST_UI_HTTP_040_DEV2.py",
+        "result": "PASS",
+        "unittest_count": null
+      },
+      {
+        "file": "TEST_UI_PERFORMANCE_DEV4.py",
+        "result": "PASS",
+        "unittest_count": null
+      },
+      {
+        "file": "TEST_UNIFIED_PREVIEW.py",
+        "result": "PASS",
+        "unittest_count": 10
+      },
+      {
+        "file": "TEST_UX_039.py",
+        "result": "PASS",
+        "unittest_count": 3
+      },
+      {
+        "file": "TEST_WORKSPACE_PLUS.py",
+        "result": "PASS",
+        "unittest_count": 20
+      }
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """RK KANCELARIA 0.3.7: otwarty katalog kategorii spraw, wiele-do-wielu."""
 from __future__ import annotations
+from rk_core.runtime import require_runtime
 import html
 import re
 import sqlite3
@@ -14,7 +15,7 @@ ALIASES.update({'cywilna':DEFAULTS[0],'karna':DEFAULTS[1], 'administracyjna':DEF
                 'egzekucyjna':DEFAULTS[7]})
 
 def esc(v):return html.escape(str(v if v is not None else ''),quote=True)
-def _app(obj):return sys.modules[type(obj).__module__]
+def _app(obj):return require_runtime(obj)
 
 def normalized(v,legacy=False):
     name=' '.join(str(v or '').strip().split())
