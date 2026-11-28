@@ -1,7 +1,7 @@
 {
-  "format": 1,
+  "format": 2,
   "base_commit": "7556264cc2c5a90851cea6f3f4b45a5cd36253e8",
-  "scope": "162 original legacy findings; no approval of newly detected sites",
+  "scope": "162 legacy findings and 48 additional audited AST sites; dependency-bound review",
   "files": {
     "TEST_DEV22_RECOVERY.py": {
       "source_sha256": "1e631605ea027b5b4e2df48f9bd971dae90d4699f1f75c2d4f608ee9b65f1d4d",
@@ -61,6 +61,17 @@
           "reason": "Nazwy tabel z literalnego słownika wag albo krotki core_tables; metadane służą wyłącznie do sprawdzenia istnienia."
         },
         {
+          "line": 285,
+          "column": 42,
+          "sql_start": 285,
+          "sql_end": 285,
+          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+          "reason": "Akceptacja w zakresie SQL: Tabela pochodzi z literalnej krotki candidates; metadane tylko potwierdzają istnienie.",
+          "legacy_ids": [],
+          "hf1_review_id": 5,
+          "category": "Identyfikatory/PRAGMA"
+        },
+        {
           "line": 287,
           "column": 30,
           "sql_start": 287,
@@ -94,6 +105,17 @@
           "reason": "Tabela z zamkniętego słownika TRASH_TABLES; ID parametryzowane."
         },
         {
+          "line": 1939,
+          "column": 29,
+          "sql_start": 1939,
+          "sql_end": 1939,
+          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+          "reason": "Akceptacja w zakresie SQL: Tabela pochodzi z TRASH_TABLES, nie bezpośrednio z payload_json.",
+          "legacy_ids": [],
+          "hf1_review_id": 6,
+          "category": "Identyfikatory/PRAGMA"
+        },
+        {
           "line": 1942,
           "column": 24,
           "sql_start": 1942,
@@ -105,6 +127,17 @@
           "reason": "Tabela z zamkniętego słownika TRASH_TABLES; ID parametryzowane."
         },
         {
+          "line": 1959,
+          "column": 12,
+          "sql_start": 1959,
+          "sql_end": 1959,
+          "fingerprint": "81ac64740ac94d6ea56c7284d58d71772696fc361d7fb14946c94ba8a4dbea85",
+          "reason": "Akceptacja w zakresie SQL: Stała krotka version_cols; wartości dokumentu przekazywane w parametrach.",
+          "legacy_ids": [],
+          "hf1_review_id": 7,
+          "category": "Parametry/kolumny"
+        },
+        {
           "line": 2541,
           "column": 22,
           "sql_start": 2541,
@@ -114,6 +147,17 @@
             33
           ],
           "reason": "Nazwy tabel i kolumn pochodzą ze stałej listy mapping; ID konwertowane na int i parametryzowane."
+        },
+        {
+          "line": 3230,
+          "column": 31,
+          "sql_start": 3230,
+          "sql_end": 3230,
+          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+          "reason": "Akceptacja w zakresie SQL: Filtry audytu: stałe klauzule SQL; wyszukiwanie LIKE i ID w params.",
+          "legacy_ids": [],
+          "hf1_review_id": 8,
+          "category": "Stałe klauzule"
         }
       ]
     },
@@ -146,12 +190,56 @@
             41
           ],
           "reason": "Dynamicznie generowana jest tylko lista znaków ?; wartości ID przekazane w oddzielnej liście."
+        },
+        {
+          "line": 99,
+          "column": 9,
+          "sql_start": 99,
+          "sql_end": 101,
+          "fingerprint": "aaa1e3a0faa1d95cd5e240c67fbc93c3a0fa5b36eca0bf008136e8949fa08d36",
+          "reason": "Akceptacja w zakresie SQL: Lista placeholderów ? z liczby ID, ID konwertowane na int i wiązane.",
+          "legacy_ids": [],
+          "hf1_review_id": 9,
+          "category": "Parametry/kolumny"
         }
       ]
     },
     "rk_caseflow.py": {
       "source_sha256": "3ceb78157e9b85b22965e2a746411a8ca9b6f5270f07f1e81a19976d92a6617d",
       "sites": [
+        {
+          "line": 109,
+          "column": 13,
+          "sql_start": 109,
+          "sql_end": 117,
+          "fingerprint": "bffc1024b678f317aabb1eac87975b4b40c07007c1ed7c4e29ddbf8ce8e07a55",
+          "reason": "Akceptacja w zakresie SQL: Lista placeholderów ? dla porcji do 400 identyfikatorów; wartości wiązane.",
+          "legacy_ids": [],
+          "hf1_review_id": 10,
+          "category": "Parametry/kolumny"
+        },
+        {
+          "line": 252,
+          "column": 18,
+          "sql_start": 252,
+          "sql_end": 252,
+          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+          "reason": "Akceptacja w zakresie SQL: SQL z literalnych fragmentów, wyszukiwany tekst w params.",
+          "legacy_ids": [],
+          "hf1_review_id": 11,
+          "category": "Stałe klauzule"
+        },
+        {
+          "line": 316,
+          "column": 18,
+          "sql_start": 316,
+          "sql_end": 316,
+          "fingerprint": "6ccb360443ce5a2d85ecab5d1b467cd6a006ca60092373b4f9f3938849dd2ed5",
+          "reason": "Akceptacja w zakresie SQL: SQL z literalnych fragmentów, wyszukiwany tekst w args.",
+          "legacy_ids": [],
+          "hf1_review_id": 12,
+          "category": "Stałe klauzule"
+        },
         {
           "line": 415,
           "column": 26,
@@ -179,6 +267,17 @@
     "rk_core/draft_integrity.py": {
       "source_sha256": "8800fe606aa5bf5280c31a02759bd20c0536adc2cdc3723c0af95d38c70ce2dd",
       "sites": [
+        {
+          "line": 26,
+          "column": 28,
+          "sql_start": 26,
+          "sql_end": 26,
+          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+          "reason": "Akceptacja w zakresie SQL: Stałe nazwy writing_projects i draft_versions.",
+          "legacy_ids": [],
+          "hf1_review_id": 16,
+          "category": "Identyfikatory/PRAGMA"
+        },
         {
           "line": 28,
           "column": 12,
@@ -245,6 +344,17 @@
       "source_sha256": "2f2697178a8045fefd36659fcc3d071f1b1eb82eb3c2b5275bb77f2d8fbd4bea",
       "sites": [
         {
+          "line": 308,
+          "column": 38,
+          "sql_start": 308,
+          "sql_end": 308,
+          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+          "reason": "Akceptacja w zakresie SQL: ensure_columns lokalny helper, wywoływany z literalnymi nazwami tabel.",
+          "legacy_ids": [],
+          "hf1_review_id": 17,
+          "category": "Identyfikatory/PRAGMA"
+        },
+        {
           "line": 311,
           "column": 20,
           "sql_start": 311,
@@ -265,12 +375,45 @@
             52
           ],
           "reason": "Usuwanie triggerów ze stałej listy nazw historycznych."
+        },
+        {
+          "line": 477,
+          "column": 8,
+          "sql_start": 477,
+          "sql_end": 477,
+          "fingerprint": "a74c034b11c1b22a4c8cd703017d0faefa100a8aefb38ea6d46c45c0e2d051a0",
+          "reason": "Akceptacja w zakresie SQL: APPLICATION_ID to stała liczbowa 0x524B4341.",
+          "legacy_ids": [],
+          "hf1_review_id": 18,
+          "category": "Identyfikatory/PRAGMA"
+        },
+        {
+          "line": 479,
+          "column": 8,
+          "sql_start": 479,
+          "sql_end": 479,
+          "fingerprint": "73fe5931e0c3cc62fab2cb67a4e9eaa9e74c0fcb8a84ba12a54eda0d3cf4a59d",
+          "reason": "Akceptacja w zakresie SQL: W bieżącym wywołaniu initialize_database schema_version=SCHEMA_VERSION, stała 334; akceptacja zależy od wywołania.",
+          "legacy_ids": [],
+          "hf1_review_id": 19,
+          "category": "Identyfikatory/PRAGMA"
         }
       ]
     },
     "rk_core/snapshot_consistency.py": {
       "source_sha256": "50832eaa527cce4190535be849a63875c99952a8b5299e715ec0dea1fde977cb",
       "sites": [
+        {
+          "line": 21,
+          "column": 26,
+          "sql_start": 21,
+          "sql_end": 21,
+          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+          "reason": "Akceptacja w zakresie SQL: Wewnętrzny helper _columns, wywołania z nazwami tabel zdefiniowanymi w kodzie.",
+          "legacy_ids": [],
+          "hf1_review_id": 24,
+          "category": "Identyfikatory/PRAGMA"
+        },
         {
           "line": 30,
           "column": 19,
@@ -302,6 +445,17 @@
       "source_sha256": "96f8d7e35ae3d64e9777e1924f202dce5ff8cd851e59262e806b082cb0bdd32f",
       "sites": [
         {
+          "line": 182,
+          "column": 40,
+          "sql_start": 182,
+          "sql_end": 182,
+          "fingerprint": "503ffebf475682e21d85b4ca2771ebb9dd034c4fd23b952ea2f42f4b4f061675",
+          "reason": "Akceptacja w zakresie SQL: Nazwa PRAGMA z literalnej krotki user_version, application_id, encoding.",
+          "legacy_ids": [],
+          "hf1_review_id": 25,
+          "category": "Identyfikatory/PRAGMA"
+        },
+        {
           "line": 192,
           "column": 22,
           "sql_start": 192,
@@ -311,6 +465,17 @@
             58
           ],
           "reason": "Identyfikatory z metadanych SQLite cytowane z podwojeniem cudzysłowów; połączenie tylko do odczytu."
+        },
+        {
+          "line": 194,
+          "column": 36,
+          "sql_start": 194,
+          "sql_end": 194,
+          "fingerprint": "d3466504416a189f500102502bb7950fa9b3447818e6e00e46f76c940108243d",
+          "reason": "Akceptacja w zakresie SQL: Nazwa tabeli z metadanych SQLite prawidłowo cytowana; połączenie tylko do odczytu.",
+          "legacy_ids": [],
+          "hf1_review_id": 26,
+          "category": "Identyfikatory/PRAGMA"
         },
         {
           "line": 196,
@@ -329,6 +494,17 @@
       "source_sha256": "1c8444000e52affdda978126ba2f5857f34d5f828818d14213d89605fba7bbcb",
       "sites": [
         {
+          "line": 158,
+          "column": 19,
+          "sql_start": 158,
+          "sql_end": 158,
+          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+          "reason": "Akceptacja w zakresie SQL: Filtry korespondencji to literalne klauzule; wartości w params.",
+          "legacy_ids": [],
+          "hf1_review_id": 27,
+          "category": "Stałe klauzule"
+        },
+        {
           "line": 367,
           "column": 20,
           "sql_start": 367,
@@ -338,12 +514,34 @@
             64
           ],
           "reason": "Kolumny z literalnej krotki cols; wartości oraz ID przekazywane jako parametry."
+        },
+        {
+          "line": 375,
+          "column": 20,
+          "sql_start": 375,
+          "sql_end": 376,
+          "fingerprint": "10623be21d55e98bc9578b8880d39f5b843867ebbda1c2b36afd863d3d263d1f",
+          "reason": "Akceptacja w zakresie SQL: Stała krotka cols, placeholdery z liczby kolumn, wartości wiązane.",
+          "legacy_ids": [],
+          "hf1_review_id": 28,
+          "category": "Parametry/kolumny"
         }
       ]
     },
     "rk_dev7_stability.py": {
       "source_sha256": "c4f5b7f7d1a2f6660d0f65916ebf9e8525dfd9bce435541e375ef545e9b94cae",
       "sites": [
+        {
+          "line": 53,
+          "column": 18,
+          "sql_start": 53,
+          "sql_end": 53,
+          "fingerprint": "59b86cea47d4e25136b136735ce1a871451dc456660679a0a827b07347d2ee49",
+          "reason": "Akceptacja w zakresie SQL: Nazwa tabeli ze schematu ograniczona regexem fullmatch [A-Za-z_][A-Za-z0-9_]* i cytowana.",
+          "legacy_ids": [],
+          "hf1_review_id": 35,
+          "category": "Identyfikatory/PRAGMA"
+        },
         {
           "line": 57,
           "column": 18,
@@ -404,6 +602,17 @@
           "reason": "Wybór wyłącznie stałej klauzuli AND ...=? lub pustego tekstu; daty i filtr sprawy w parametrach, filtr konwertowany na int."
         },
         {
+          "line": 104,
+          "column": 20,
+          "sql_start": 105,
+          "sql_end": 109,
+          "fingerprint": "f38501764719e2d67f9afcfed35a32f8641fd89a6ea052a5fa6b27a713cf77e8",
+          "reason": "Akceptacja w zakresie SQL: Warunkowo dodawany wyłącznie literał AND t.case_id=? lub pusty tekst; daty i ID parametryzowane.",
+          "legacy_ids": [],
+          "hf1_review_id": 36,
+          "category": "Stałe klauzule"
+        },
+        {
           "line": 111,
           "column": 22,
           "sql_start": 112,
@@ -452,6 +661,17 @@
     "rk_domains/http_cases.py": {
       "source_sha256": "d046e1f166f79d23c26c5caaa9c48792271b0f1766c52c1a786f5aeb00eb35c9",
       "sites": [
+        {
+          "line": 209,
+          "column": 17,
+          "sql_start": 209,
+          "sql_end": 209,
+          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+          "reason": "Akceptacja w zakresie SQL: Wyszukiwanie spraw: stałe filtry; wartości w params, sortowanie stałe.",
+          "legacy_ids": [],
+          "hf1_review_id": 37,
+          "category": "Stałe klauzule"
+        },
         {
           "line": 428,
           "column": 12,
@@ -555,12 +775,34 @@
             149
           ],
           "reason": "Dynamiczna lista znaków ?; ID konwertowane do int i przekazywane jako parametry."
+        },
+        {
+          "line": 34,
+          "column": 9,
+          "sql_start": 34,
+          "sql_end": 36,
+          "fingerprint": "3d4e950477912d92751b811de6139e786ae11905220b091180c805a8e5793d44",
+          "reason": "Akceptacja w zakresie SQL: Lista placeholderów ? z liczby ID, ID konwertowane na int i przekazywane osobno.",
+          "legacy_ids": [],
+          "hf1_review_id": 43,
+          "category": "Parametry/kolumny"
         }
       ]
     },
     "rk_sync.py": {
       "source_sha256": "31e83170082f593945b638a3a5f501e5192a6cd3203ca54c4f0768e431b96cac",
       "sites": [
+        {
+          "line": 269,
+          "column": 34,
+          "sql_start": 269,
+          "sql_end": 269,
+          "fingerprint": "ac032c573081798d718649874cc3e601d7475381c9bee1e1c57b5fd47faaa3c7",
+          "reason": "Akceptacja w zakresie SQL: qtable to prawidłowo cytowana nazwa tabeli z metadanych, z podwojonymi cudzysłowami.",
+          "legacy_ids": [],
+          "hf1_review_id": 46,
+          "category": "Identyfikatory/PRAGMA"
+        },
         {
           "line": 275,
           "column": 23,
@@ -582,12 +824,34 @@
             155
           ],
           "reason": "Nazwy tabel i kolumn z metadanych SQLite cytowane przez podwojenie cudzysłowów; brak interpolacji wartości rekordów."
+        },
+        {
+          "line": 384,
+          "column": 47,
+          "sql_start": 384,
+          "sql_end": 384,
+          "fingerprint": "0a91bd06f1e66054a98176781ca772e6491e64d9839a33ed7cf74d1be97e1e87",
+          "reason": "Akceptacja w zakresie SQL: Formatowanie %s wstawia wyłącznie listę ?, klucze z LOCAL_SETTING_KEYS wiązane.",
+          "legacy_ids": [],
+          "hf1_review_id": 47,
+          "category": "Parametry/kolumny"
         }
       ]
     },
     "rk_ux6.py": {
       "source_sha256": "d5ab7c082c6ac339dde1c12df5bf2a74e4da87e23a18b618b9ab22558364d518",
       "sites": [
+        {
+          "line": 76,
+          "column": 17,
+          "sql_start": 76,
+          "sql_end": 76,
+          "fingerprint": "59b86cea47d4e25136b136735ce1a871451dc456660679a0a827b07347d2ee49",
+          "reason": "Akceptacja w zakresie SQL: Nazwa tabeli ze schematu walidowana regexem i cytowana; dalsza operacja ma odrębną politykę usuwania.",
+          "legacy_ids": [],
+          "hf1_review_id": 48,
+          "category": "Identyfikatory/PRAGMA"
+        },
         {
           "line": 86,
           "column": 12,
@@ -637,6 +901,345 @@
           "fingerprint": "d2bd09aa65a67d92b6ccbf1e4d43b7e434416740b910a521cae56b5c59dbde32",
           "legacy_ids": [],
           "reason": "Nowy helper: dozwolona tabela, cytowane identyfikatory; INSERT sprawdza politykę kolumn i schemat, wartości wiązane jako parametry."
+        }
+      ]
+    },
+    "TEST_CASE_WORKSPACE.py": {
+      "source_sha256": "8dc8ded7edc9e26791680d1fcd181c0514f6fb467435733bd77444365315caeb",
+      "sites": [
+        {
+          "line": 37,
+          "column": 12,
+          "sql_start": 37,
+          "sql_end": 37,
+          "fingerprint": "c5e956d7fb0508abe2876847f84202d8fff283bd00182a085c1b871f1fb53a75",
+          "reason": "Akceptacja w zakresie SQL: Wartość app.SCHEMA_VERSION jest stałą aplikacji; ustawienie PRAGMA w syntetycznym teście.",
+          "legacy_ids": [],
+          "hf1_review_id": 1,
+          "category": "Test"
+        }
+      ]
+    },
+    "TEST_DEV21_RECOVERY.py": {
+      "source_sha256": "ebea406f4f6a9c403e4eb082dd8a60a98b04e6cdea5d4fa2fd280319de485736",
+      "sites": [
+        {
+          "line": 10,
+          "column": 8,
+          "sql_start": 10,
+          "sql_end": 10,
+          "fingerprint": "f7248d9ba9abf8c4b9b3a05e915c1b9f0f10df9e7bab5b15e922f1c1a4c50a3e",
+          "reason": "Akceptacja w zakresie SQL: Treść skryptu pochodzi z pliku tests_fixtures/rk_schema_332.sql w repozytorium, nie z danych klienta.",
+          "legacy_ids": [],
+          "hf1_review_id": 2,
+          "category": "Test"
+        }
+      ]
+    },
+    "TEST_DEV24_HOTFIX1.py": {
+      "source_sha256": "fcf21afc5d866b9cd8d296badc59b969a10bb8151eb0e0ee08a22f88c8d69af2",
+      "sites": [
+        {
+          "line": 44,
+          "column": 20,
+          "sql_start": 44,
+          "sql_end": 44,
+          "fingerprint": "d54faec099f75e4c5548965072cdc6aa93f17c038259c7e0e883cfb31461b22b",
+          "reason": "Akceptacja w zakresie SQL: Liczby 7 i 1 z literalnej krotki; tymczasowe bazy.",
+          "legacy_ids": [],
+          "hf1_review_id": 3,
+          "category": "Test"
+        }
+      ]
+    },
+    "TEST_REFACTOR_CORE.py": {
+      "source_sha256": "93620629f9a8be4b640d79a873b67a94a1589ef48a94362dbb3b912e52e901f8",
+      "sites": [
+        {
+          "line": 40,
+          "column": 12,
+          "sql_start": 40,
+          "sql_end": 40,
+          "fingerprint": "2e13843806cb50d80bbfcc6583e24956375b63bbc76b8fc3cdd055ffdd491411",
+          "reason": "Akceptacja w zakresie SQL: SCHEMA jest stałym tekstem DDL zdefiniowanym w module.",
+          "legacy_ids": [],
+          "hf1_review_id": 4,
+          "category": "Test"
+        }
+      ]
+    },
+    "rk_core/database.py": {
+      "source_sha256": "2483f9606355f2c0304572afbf5f3677a6c5880652ba1642a5335d21f35e19e1",
+      "sites": [
+        {
+          "line": 43,
+          "column": 16,
+          "sql_start": 43,
+          "sql_end": 43,
+          "fingerprint": "982fb8839508a6ad8a208e7d29e6ed7044a11660cdc6d3a68a9a38171e9ffc8a",
+          "reason": "Warunkowo: Wykonanie instrukcji wydzielonej ze skryptu migracji; bieżąca ścieżka initialize_database i jawne hooki przekazują skrypty źródłowe. Akceptacja zależna od wywołujących.",
+          "legacy_ids": [],
+          "hf1_review_id": 13,
+          "category": "Migracja"
+        },
+        {
+          "line": 46,
+          "column": 30,
+          "sql_start": 46,
+          "sql_end": 46,
+          "fingerprint": "982fb8839508a6ad8a208e7d29e6ed7044a11660cdc6d3a68a9a38171e9ffc8a",
+          "reason": "Warunkowo: Końcowa instrukcja ze skryptu migracji; identyczna granica zaufania jak w linii 43.",
+          "legacy_ids": [],
+          "hf1_review_id": 14,
+          "category": "Migracja"
+        }
+      ]
+    },
+    "rk_core/db_identity.py": {
+      "source_sha256": "e242559b25816ce625e03bfc7886a0ebef1680c1181ae3812175ab98fa72107b",
+      "sites": [
+        {
+          "line": 29,
+          "column": 69,
+          "sql_start": 29,
+          "sql_end": 29,
+          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+          "reason": "Akceptacja w zakresie SQL: Tabela z PROFILES albo CORE_COLUMNS, definiowanych w źródłach. Schemat zewnętrzny nie dostarcza tekstu identyfikatora.",
+          "legacy_ids": [],
+          "hf1_review_id": 15,
+          "category": "Identyfikatory/PRAGMA"
+        }
+      ]
+    },
+    "rk_core/schema_constraints23.py": {
+      "source_sha256": "85c445f34e1544f7846417aeb69367dcc77872871afcebffda615bfcea35a6a8",
+      "sites": [
+        {
+          "line": 27,
+          "column": 18,
+          "sql_start": 27,
+          "sql_end": 27,
+          "fingerprint": "a9032369e5d3b0905704bd88144f8aa89a00149e68705e32ed1e34a84af6dec3",
+          "reason": "Akceptacja w zakresie SQL: Tabela z literalnego słownika FKS.",
+          "legacy_ids": [],
+          "hf1_review_id": 20,
+          "category": "Identyfikatory/PRAGMA"
+        },
+        {
+          "line": 32,
+          "column": 17,
+          "sql_start": 32,
+          "sql_end": 32,
+          "fingerprint": "acd2113f6fbe0e1e4a80634cd84a7d7dfa86697608c957ce020cbbfaad2d9eea",
+          "reason": "Akceptacja w zakresie SQL: Tabela z literalnego słownika UNIQUE.",
+          "legacy_ids": [],
+          "hf1_review_id": 21,
+          "category": "Identyfikatory/PRAGMA"
+        },
+        {
+          "line": 35,
+          "column": 64,
+          "sql_start": 35,
+          "sql_end": 35,
+          "fingerprint": "caff4f742a759bbdf62358464e2f6c00c881557a433d3f84ff6428ce47b2bbb5",
+          "reason": "Akceptacja w zakresie SQL: Nazwa indeksu z metadanych SQLite cytowana przez podwojenie cudzysłowów.",
+          "legacy_ids": [],
+          "hf1_review_id": 22,
+          "category": "Identyfikatory/PRAGMA"
+        },
+        {
+          "line": 38,
+          "column": 30,
+          "sql_start": 38,
+          "sql_end": 38,
+          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+          "reason": "Akceptacja w zakresie SQL: Tabela z literalnego słownika NOT_NULL.",
+          "legacy_ids": [],
+          "hf1_review_id": 23,
+          "category": "Identyfikatory/PRAGMA"
+        }
+      ]
+    },
+    "rk_dev3.py": {
+      "source_sha256": "c012a9157f1c02cc7369c7135ace87a78ef71984f8715eb5154ffc40301905e0",
+      "sites": [
+        {
+          "line": 135,
+          "column": 18,
+          "sql_start": 135,
+          "sql_end": 135,
+          "fingerprint": "f2ba305417f3d77d7d44d83d8a3ab49237e923eaa7738792ba188cac331b1a53",
+          "reason": "Akceptacja w zakresie SQL: filter_sql wybierany z literalnych klauzul na podstawie roli i istnienia tabeli; parametry osobno.",
+          "legacy_ids": [],
+          "hf1_review_id": 29,
+          "category": "Stałe klauzule"
+        },
+        {
+          "line": 136,
+          "column": 20,
+          "sql_start": 136,
+          "sql_end": 138,
+          "fingerprint": "e3399ec02e4516f416a55fb93b172c73859c7bf3f40d742e8b88fd3a3ab6760d",
+          "reason": "Akceptacja w zakresie SQL: Ten sam filter_sql; LIMIT i OFFSET parametryzowane.",
+          "legacy_ids": [],
+          "hf1_review_id": 30,
+          "category": "Stałe klauzule"
+        },
+        {
+          "line": 208,
+          "column": 18,
+          "sql_start": 208,
+          "sql_end": 208,
+          "fingerprint": "af2af846688d019c9a3fadc7298f414fa7d0742a7670af46afed2adb34a47ee2",
+          "reason": "Akceptacja w zakresie SQL: where to pusty tekst lub stała klauzula ACL; identyfikator użytkownika wiązany. Nie jest to audyt poprawności ACL.",
+          "legacy_ids": [],
+          "hf1_review_id": 31,
+          "category": "Stałe klauzule"
+        }
+      ]
+    },
+    "rk_dev3_core.py": {
+      "source_sha256": "1fc902e5ce5de52a4047433b3a120a8958ca84a3ebf768ada8e45e9ad341b272",
+      "sites": [
+        {
+          "line": 212,
+          "column": 13,
+          "sql_start": 212,
+          "sql_end": 212,
+          "fingerprint": "6ccb360443ce5a2d85ecab5d1b467cd6a006ca60092373b4f9f3938849dd2ed5",
+          "reason": "Akceptacja w zakresie SQL: Raport CSV: literalne WHERE/AND oraz ORDER BY; user_id wiązany.",
+          "legacy_ids": [],
+          "hf1_review_id": 32,
+          "category": "Stałe klauzule"
+        }
+      ]
+    },
+    "rk_dev4.py": {
+      "source_sha256": "e495e26dbbd610f38e1cca4d519198d3292b6e659026452f67f152a87186dfa8",
+      "sites": [
+        {
+          "line": 87,
+          "column": 18,
+          "sql_start": 87,
+          "sql_end": 87,
+          "fingerprint": "1a19af6d09a7a5b17a962f767712020391d711bc8d4f9b21ad5eed578b6f2eac",
+          "reason": "Akceptacja w zakresie SQL: where wybierany z dwóch stałych wartości, ID użytkownika w params.",
+          "legacy_ids": [],
+          "hf1_review_id": 33,
+          "category": "Stałe klauzule"
+        },
+        {
+          "line": 88,
+          "column": 17,
+          "sql_start": 88,
+          "sql_end": 91,
+          "fingerprint": "0f8ec597fb76adbee208435d810f3d0073cdac3c69c684e7217ab01e005ff7cb",
+          "reason": "Akceptacja w zakresie SQL: Jak wyżej, LIMIT/OFFSET wiązane.",
+          "legacy_ids": [],
+          "hf1_review_id": 34,
+          "category": "Stałe klauzule"
+        }
+      ]
+    },
+    "rk_domains/http_documents.py": {
+      "source_sha256": "021190a2327e8f910b66da929bacf8d91b3cd7a0be13653f78a377fa285e7ace",
+      "sites": [
+        {
+          "line": 158,
+          "column": 24,
+          "sql_start": 158,
+          "sql_end": 158,
+          "fingerprint": "9948d40ca7cd34eef4054c3f25046f13f5552c97f902f9040469281fc6f05a5e",
+          "reason": "Akceptacja w zakresie SQL: Wykrywanie duplikatu: stałe zapytanie i opcjonalne AND d.id<>?, hash i ID jako parametry.",
+          "legacy_ids": [],
+          "hf1_review_id": 38,
+          "category": "Stałe klauzule"
+        }
+      ]
+    },
+    "rk_domains/http_drafts.py": {
+      "source_sha256": "74023130968e99091c24c2b818a98f81b81fdeb56648e83dc30ddcc3ef9479a7",
+      "sites": [
+        {
+          "line": 44,
+          "column": 31,
+          "sql_start": 44,
+          "sql_end": 44,
+          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+          "reason": "Akceptacja w zakresie SQL: Lista projektów: stałe klauzule wyszukiwania i statusu; wartości w params.",
+          "legacy_ids": [],
+          "hf1_review_id": 39,
+          "category": "Stałe klauzule"
+        }
+      ]
+    },
+    "rk_domains/http_tasks.py": {
+      "source_sha256": "48002d983b1444de9cab72618b87d34ea5f6c21b5098d00e46635ea43a29339f",
+      "sites": [
+        {
+          "line": 493,
+          "column": 17,
+          "sql_start": 493,
+          "sql_end": 493,
+          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+          "reason": "Akceptacja w zakresie SQL: Lista zadań: stałe warianty filtrów, wartości przekazane jako parametry.",
+          "legacy_ids": [],
+          "hf1_review_id": 40,
+          "category": "Stałe klauzule"
+        }
+      ]
+    },
+    "rk_domains/http_workspace.py": {
+      "source_sha256": "6af62a1117c42f65c6792f94a9b15001b1ca792c2808a6811052524e7519e530",
+      "sites": [
+        {
+          "line": 132,
+          "column": 31,
+          "sql_start": 132,
+          "sql_end": 132,
+          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+          "reason": "Akceptacja w zakresie SQL: Historia: stałe klauzule, tekst i ID w params.",
+          "legacy_ids": [],
+          "hf1_review_id": 41,
+          "category": "Stałe klauzule"
+        },
+        {
+          "line": 201,
+          "column": 17,
+          "sql_start": 201,
+          "sql_end": 201,
+          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+          "reason": "Akceptacja w zakresie SQL: Lista podmiotów: stała klauzula wyszukiwania, tekst wiązany w params.",
+          "legacy_ids": [],
+          "hf1_review_id": 42,
+          "category": "Stałe klauzule"
+        }
+      ]
+    },
+    "rk_record_navigation.py": {
+      "source_sha256": "6f3086b99d2904d3e905ad069baf59b1a417138fd679422d81cf20ba787da2ef",
+      "sites": [
+        {
+          "line": 128,
+          "column": 21,
+          "sql_start": 128,
+          "sql_end": 128,
+          "fingerprint": "9c0a1acc6b66aa30c1175639f9eb05026ddd5f1f9b21d3d2a4d58acdff85dd43",
+          "reason": "Akceptacja w zakresie SQL: sql jest bezpośrednio przypisanym stałym tekstem; rid jest parametrem.",
+          "legacy_ids": [],
+          "hf1_review_id": 44,
+          "category": "Stały SQL w zmiennej"
+        },
+        {
+          "line": 147,
+          "column": 17,
+          "sql_start": 147,
+          "sql_end": 147,
+          "fingerprint": "8a526feabc1f53bcb49bf28580979b5e4ce56f353247fb1d731a2d1f5099255c",
+          "reason": "Akceptacja w zakresie SQL: sql jest bezpośrednio przypisanym stałym tekstem; source_type i rid są parametrami.",
+          "legacy_ids": [],
+          "hf1_review_id": 45,
+          "category": "Stały SQL w zmiennej"
         }
       ]
     }
@@ -2585,6 +3188,941 @@
       "classification": "FP",
       "reason": "Argument Explorer /select w liście argumentów procesu; nie SQL.",
       "resolution": "not_dynamic_sql_argument"
+    }
+  ],
+  "hf1_base_commit": "7250c5aea46053bb8e867b71558a76dfef2d6752",
+  "dependency_policy": "Whole source inventory; change/add/remove reopens all approvals, no automatic renewal.",
+  "dependency_inventory": {
+    ".github/workflows/aktualizacja-dev5.yml": "3eea89a898769ba3efae65ddeaa4172d0124aa51eb50292b54d9ad35b97f4eff",
+    ".github/workflows/main.yml": "f5a20cd6e22748a5fee1b3bad10bede4b5f3486e2c16fd127819365b49b279e1",
+    "AKTUALIZUJ_KOD.py": "4f71ff2e98d94166e27290b8f959a0a75fe2d98b01e2f115d67403dc1b0c19f9",
+    "AUDYT_I_TESTY_RK_040_DEV2.py": "0f76412ca13aaf51709dbf123d87dfd7060a146ebe2f557b35081747400c7cd0",
+    "INSTALUJ_OCR_FULL.bat": "f2fe032ab9d46936a3be153320fd8130c0de576fbd4f5e0683944f03cad5b890",
+    "INSTALUJ_PELNA_WERSJE.bat": "c3735490bece3e4b0e883f16ac6906d45646ef5eeca65d13d90cf6ebdf5038d8",
+    "INSTALUJ_TRYB_DESKTOP.bat": "6298701d78a75a7be764596b378bd531aad61b2550f86122cf6a72b3d7139ff4",
+    "NAPRAW_SKROT_NA_PULPICIE.bat": "278e3353923c275137d48b96bcc546c06413b095463a2771f9673a54dd298d00",
+    "ODZYSKAJ_DANE.bat": "f93638b73ea2bbaef03e17f730b5e512afe04fd4db4ef2d7f07deb2528d3ed65",
+    "ODZYSKAJ_SYNCHRONIZACJE_040.py": "d5130db5f83a04cb4e951ad802d52c28ca3c16b19fded789531dc95da8bea01f",
+    "PATCH_RK_040_DEV2_ALL.py": "2a23341756a8809e4f20866202c6cc2d4fc4a7a949f1e16aa0ac11b3b27fa769",
+    "PRZYGOTUJ_PORTABLE_NA_TYM_PC.bat": "1c991195a2cfd296acafa339f7d78357d28226634ac3869b42315032ccdac1e8",
+    "PRZYWROC_0310.py": "26572215e4ab36bcee3059c0872ca75a4bcf19743c4c53b4b5b28f7d959e9e62",
+    "RAPORT_JAKOSCI_040.py": "bfb076a22540ec09b06f9e952346ade9fe6d9cdd920dfb23de12e7314ca78b33",
+    "RK KANCELARIA - PRZEGLADARKA.bat": "1cf2908cf86a9fcb268ff394cbfa868155b4096cd90afa38ddc29f381ba2b510",
+    "RK KANCELARIA DESKTOP - TRYB BEZPIECZNY.bat": "8e70af30e5df8b6dc0d3b71a2c1484c3592fe639303996d60b7b145e699e305b",
+    "RK KANCELARIA DESKTOP.bat": "dd031ca0283e7d0bd5439bed889a51252dd879acf9c044360d8f198bdb41d00c",
+    "RK KANCELARIA DESKTOP.vbs": "78714cf53d58607755340a554840446e76eb73674ec3f376835be3d8b5dcc52b",
+    "RK KANCELARIA.bat": "96ae36156eae07454168f73f418a0b6b8fdc96fbab820e3f501231a3dc780776",
+    "RK_AKTUALIZACJA_ZBIORCZA.py": "0a923ee80811fe314d9dc7d66f353bd7fac855d2c334390618de34fb103b6401",
+    "RK_DEV5_AUDYT_REPO.py": "011e8c8d10641560a95788d8e45f7b0ca0584c84f8346077d8bcaeac96409aa9",
+    "RK_KANCELARIA_DESKTOP.pyw": "960cf064a5a9f3180102ff48b2ab07fbc7c6050564f0a5944a50fbdccc37580a",
+    "RK_KANCELARIA_PORTABLE.spec": "df4cad29e058086bb8d229507867061b7211d7cd995808503e79e2150280f73a",
+    "RK_STABILIZACJA.py": "0d74287176c9eabc98e3cc29f0e7c265a2bace43e26915d4335b129b0a5a81a6",
+    "RK_WYCZYSC_PODPOWIEDZI.py": "b1390d36c1be222995afa85c36b02b4e08f3602ac49b0fc9bc70684c5abffd16",
+    "SPRAWDZ_OCR.bat": "25b32f6225de6d1d9d80ff48a28f56bc944887347ab8e8fc28a10dac4a8cffeb",
+    "SPRAWDZ_POCHODZENIE.py": "21e1a80e5216ce78220307f45528ed1b49dded8e309debea9a2d2ed87393e3fd",
+    "SPRAWDZ_TRYB_DESKTOP.bat": "3b9da84a130dc04920348c79f07655d6c178e3a1a7a9d5e3f5f6354476a9475b",
+    "START_PORTABLE.bat": "96ae36156eae07454168f73f418a0b6b8fdc96fbab820e3f501231a3dc780776",
+    "SYNCHRONIZUJ.bat": "c59487ccd30f448bb2442371e70e6217ffc655ef991e546ccc3dcf388a478870",
+    "SYNCHRONIZUJ.vbs": "9396faf9c3d39c0aca1747fa65abe071c594c86447afe515f99cd09e4396cb94",
+    "TEST_ACTION_CENTER.py": "19abe0677e93ddc433c26fcfd2325b80f4617e1fd322c930f5d48cc0d3368869",
+    "TEST_AKTUALIZACJA_ZBIORCZA.py": "b0d3e5106ab273dbd2ba85bbbc1e5e5ecd7b2982b843dad5552696a93edf0d30",
+    "TEST_ARCHITEKTURA_0310.py": "a0bc6f15378bb4c1b84269264a94a59218e5b7ed2dd7bdd2c1f2a8cb78906ce7",
+    "TEST_ARCHITEKTURA_040.py": "81fd902048e768312827c53ddfa946f98eb6ee21fddc67bfa8cd299eb6acd1bb",
+    "TEST_CASEFLOW.py": "70e73789b433ddc282a73fdd3cb3e7a08e57c51faba6b10e1d780bbf240aac52",
+    "TEST_CASE_CATEGORIES.py": "ea458892b968007ff6919d9cafa3fd86fff18700a8f0592469978441f3965d99",
+    "TEST_CASE_RELATIONS_DOCUMENTS_DEV5.py": "11cfb01912558646d0974785efdd16068c40f0d39d791ca29d1312a0f48f66dd",
+    "TEST_CASE_WORKSPACE.py": "8dc8ded7edc9e26791680d1fcd181c0514f6fb467435733bd77444365315caeb",
+    "TEST_CLOSED_CASE_ACTIONS_DEV6.py": "d631008e0d31e3d48f47573b0924c2b6ad527935adc7b01e1c284e6ee920445f",
+    "TEST_DEV21_RECOVERY.py": "ebea406f4f6a9c403e4eb082dd8a60a98b04e6cdea5d4fa2fd280319de485736",
+    "TEST_DEV22_RECOVERY.py": "1e631605ea027b5b4e2df48f9bd971dae90d4699f1f75c2d4f608ee9b65f1d4d",
+    "TEST_DEV23_RECOVERY.py": "f9a47defef84b85f424261bc62851136226542877e69113a82ecd8568ed0474d",
+    "TEST_DEV24_FINAL.py": "45b7ed2b5b8f798dc942016bbc38891e57a2fb070141a80a5190eaceed9cbf2b",
+    "TEST_DEV24_HOTFIX1.py": "fcf21afc5d866b9cd8d296badc59b969a10bb8151eb0e0ee08a22f88c8d69af2",
+    "TEST_DEV24_HOTFIX2.py": "dc8a2a1ea29f0622952c6f8317e258fc4f50bc00a2a62b86fea3c1ccde117401",
+    "TEST_DEV2_INTEGRITY.py": "395336304471363989e89dbe5688a67a7a0ad28196fd60da4310bacc341e9863",
+    "TEST_DEV32_HF1.py": "299372fd1855397ef88dcfc5bc5897de97268175d68dd38d54d8284df7bd44d7",
+    "TEST_DEV32_SQL.py": "495556e8fe2141a42df9faf10cfe648d8fbea7e57c2aef8e37c0b8638be4917e",
+    "TEST_DOCUMENT_HUB.py": "7e1407be02104713c80ef40b1712680ec511976516cbff2c8d76023db39c5c7d",
+    "TEST_INBOX_FIX_0310.py": "6f10aad81de0a14fa7c8a1ebb8e99e5e01b9073e0ccaa23f128fce1f11c7d771",
+    "TEST_INBOX_REVIEW.py": "0678d32fa0a3ac4d7115918a50b7ee432fccf5638656edcee8d99b6e1892f51e",
+    "TEST_INTEGRACJA_CASEFLOW.py": "f07fe9747bbb7569c519e64d71b52cc7e65a5dc3af469c61f16f85c997531f4d",
+    "TEST_INTEGRACJA_KATEGORII.py": "bed2ba85cfd45f336f80c15a5f2f29582f121aa4e225158c6c233cbf417db41d",
+    "TEST_INTEGRACJA_NAWIGACJI.py": "e67f20ecd0be05ca96a4f422de5542f9274de933d316e9ddd75f1d392db9d980",
+    "TEST_INTEGRACJA_PACZKI_0310.py": "1be586b26af22f5f389bb5389efdbac8b0aeb992bba1fed56d44c6352e428fad",
+    "TEST_KORESPONDENCJE.py": "e737b6e6d61c2a59a8403e521a81858b1810c99ee6ef515a9a74bdb4af5601c2",
+    "TEST_MIGRATOR_040.py": "24ec6ed85191501ebcaa73b564c72f86579bb14292ff52d45801de8ff6a63ef8",
+    "TEST_MIGRATOR_040_DEV2.py": "878e3d61ddc01999a14ef809408b9d4cf7765a18f7f04ec640a6738eb47f1fbe",
+    "TEST_MIGRATOR_040_DEV3.py": "5d384468018cb69a4adfb33807a3c9957badffdc7cb57626e3f0bb1faff8a7b2",
+    "TEST_NAWIGACJA.py": "acab730212138730330d8138b675d5ff75134653afa3be24a9deac99e6a388b7",
+    "TEST_PATCH_RK_040_DEV2_ALL.py": "384b85090051f2a605ca84665bea1d1e5a7ac5766fb54d08d68628964eb4ea9d",
+    "TEST_PATCH_UX_039.py": "7db80bcd7456aab1a279ac0991a7daf923cd37ab6a62a179235e6c6a453e926f",
+    "TEST_REFACTOR_CORE.py": "93620629f9a8be4b640d79a873b67a94a1589ef48a94362dbb3b912e52e901f8",
+    "TEST_REFACTOR_HTTP.py": "c7d266d05a34ff3c890cbd7844ed457d8a0101102542f135f623aa0e8b41e593",
+    "TEST_REFACTOR_RUNTIME.py": "133bd954cdfe83272e03ae6628d5b4fdbd4abd01efe46e1bb1577c1c5958b8b2",
+    "TEST_RK_DEV3.py": "cb1a904a04260ef31fd271457183188ecb70160a1c71ff0b4a3154c1113df5dd",
+    "TEST_RK_DEV3_POLISH.py": "2ae468c43c7b1befb7bbb0e230f29529601d674677cd27d89e66dc5285e61e32",
+    "TEST_RK_DEV4.py": "f9980502bd9e7c5e146deab2b89b3ca092409475d9318b8b88e2259f62266b44",
+    "TEST_RK_DEV5.py": "f010eb503f1669e14c8e5ac58d2d9c36edd037b8b8d334336aa157ccfa8b1356",
+    "TEST_RK_DEV5_CI.py": "3cd62c12a13ccce91b13f9296383bd6cfa2f70b46a7ef97098404e1fc9b5f6b4",
+    "TEST_RK_DEV5_SECURITY.py": "f9b65198d74dd66a29c247b7b103d34357aaa9ac794cca3b6e928441a7585383",
+    "TEST_RK_DEV7.py": "58ff7faa1cb985e4501b73f94bd636abbee1519ca9aba34c1ebf8b8d274700d9",
+    "TEST_RK_UX6.py": "0ae8bf2a96a1ab1d49e4ba04e228e3f8bb8cea924f89140081d16c5b4a9e92f0",
+    "TEST_STABILIZACJA.py": "03747141cdc47e5bb1186874926173026f054a01c3accfb9b9d769b624da7006",
+    "TEST_STABILIZACJA_040_DEV2.py": "d39d05a578eead7d50303aa58a835a42651f0b157db786e7f0ff2184af75e19f",
+    "TEST_TRUE_PORTABLE_PATHS.py": "89e2a7207743b06d2cfc2107f1d708ce638728aeabe2396880907d2e874e3017",
+    "TEST_UI_HTTP_040_DEV2.py": "630b39ecd30fc7098f85f1b469ef4dd3be8a06ae69c104993498830cdc0ce51e",
+    "TEST_UI_PERFORMANCE_DEV4.py": "70b90f55f05c219b3f9fa6f1098205a49caf75e79027f85be0ca29bcf0277efa",
+    "TEST_UNIFIED_PREVIEW.py": "28c3742b725cc7bbe1ae70567a7d17f230d5339d6bf463ea9f6ecb72307917ae",
+    "TEST_UX_039.py": "c0cd3f6420716dabdf21c0f9e82b4510798deb9a91ec5e3172b5e13fff069c58",
+    "TEST_WORKSPACE_PLUS.py": "ef27a5551e20cc136eecef15512ee9c5f9446fc21cc1b0c49f4039d9cd2cc20d",
+    "UTWORZ_SKROT_NA_PULPICIE.bat": "1b37b4d6b276031e56360e97fc618b7a4294910eda5f2a13c55c61e974bd9197",
+    "ZASTOSUJ_040.py": "dcd48450cea801e2a2dcddef0c6cbf531f77cd713dee0fe0f014809e3f49d456",
+    "ZASTOSUJ_040_DEV2.py": "60b9275a06f897cb017a856a9a3b396a556d86388b814f5587994c93dc4c6e0a",
+    "ZASTOSUJ_040_DEV3.py": "95de15d6923696b05be4ada5569884e5ad687c5d057a508e7a1da9308b00c266",
+    "ZASTOSUJ_040_DEV4.py": "87708cc3139aafe31856edb664939c48a76c7acfa09a1170f0be30bd552f8d45",
+    "ZASTOSUJ_040_DEV5.py": "c3bf1bcb4ce6574beb7e9266c9a387d2e2c20ef15baf98992a07fec308b52cf3",
+    "ZASTOSUJ_040_DEV5_PELNA.py": "3a9673636870a75eae73cdc103836f639500928a06d15bdb93f7f82f4e512e67",
+    "ZASTOSUJ_AKTUALIZACJE.py": "3078752ab012ccaf94560d3d38d469f73068f5a325a70f560994f264fee16591",
+    "ZASTOSUJ_CASEFLOW.py": "ffe1d087ee89104881b258d733657bec09485cea23c3a26afeefbf65437de088",
+    "ZASTOSUJ_DEV7.py": "7f426436938a5dc33f9cd6fae00489a49e5b5f290f3332c3ddd66faee10cf71c",
+    "ZASTOSUJ_KATEGORIE.py": "0e06d93d5151629725d1114789ecd233d9a9095f322f0361ee953127b6ce43ee",
+    "ZASTOSUJ_KORESPONDENCJE.py": "7d40e7218aa03862929873d958c1afd4a2109a3a44dab4c72610a06098a071b6",
+    "ZASTOSUJ_NAWIGACJE.py": "21bd44f2a92935ab10062f84cb2ef9c7581340c446c128566fe030cc0750d15d",
+    "ZASTOSUJ_OBIEG.py": "a81c479d90a276bf72f7ead8d651114d79466fdc3c59928386b7b119f7148bde",
+    "ZASTOSUJ_PODGLAD.py": "d5c4952a446dea3a953c6617454cd0408312be2d8020aafa63a042c8f3cb5c8e",
+    "ZASTOSUJ_POPRAWKE.py": "f1f1f948020cce127dd02c294bed9ce972473d1b99a2503b0e659f16257d40ef",
+    "ZASTOSUJ_SKRZYNKA_FIX.py": "b06c6c993b368d6c66d9c50002bda02c24a573d354579a8bc0c44d3dff0c9c42",
+    "ZASTOSUJ_UX6.py": "121d8753d4a20426a564beba3ca745ecce89d7517e2c14cb4a165c94fd5185e7",
+    "ZASTOSUJ_WORKSPACE_PLUS.py": "58fab65c6738dfedd575606c6bfed57289d3756a08ae684835cfe4ddb2e65d00",
+    "ZBUDUJ_PRAWDZIWE_PORTABLE.bat": "ecbbfafae89a6e284295f538b05d03894ac7ccd8d4d5052d739e620038c16132",
+    "__init__.py": "77fc4c0fb2fee92dcce32ad2b90e229e98197495049c7db768f09edeeef7851d",
+    "_rk_ux_patch_support.py": "dd971b491c040e42225ab0f5db90694ede0a1279b09976329c54cdaa13873feb",
+    "aktualizacja-dev5.yml": "642671ee420b19207c5b301e63ad3aa0add33b8ccd423a24777e2cfeae554bf1",
+    "app.py": "abf5ddc8d06959c04ccfcfc83d1374211ad3c0e7b75b543f0019785a81ead9ea",
+    "data_guard.py": "95645049b5a70b716fecebb20fa1c4bf5baa5fac05bd273e4d023cc56ad235ad",
+    "desktop.py": "3db6f1557b32f99e545027b95cf97ae376fd4cd30e53e09953acb66f8d6a0ffe",
+    "http_backups.py": "eec6acb356629ef9852f97a549128c9a49a18c3aa9d9e2859039f19cface0de9",
+    "install_desktop.py": "55c7b8f635d30723a75cf64b4753512d6bde47a4432bd812bd42e1f4cde12c5d",
+    "main.yml": "f5a20cd6e22748a5fee1b3bad10bede4b5f3486e2c16fd127819365b49b279e1",
+    "migrate_data.py": "346b6ad593c220f146eb20159119bce41204f91758fa85d62be4a906dc1f44d9",
+    "ocr_setup.py": "9e91a91eeaffc05ed0d4c025707c0345d469e622d4ca4108ea71b3b94225af2c",
+    "requirements.txt": "b2ba929c0e3d79d308fbd7531189c8cdf2933475711c4b3a02839cb888a7cbc4",
+    "requirements_cloud.txt": "bfaaa83e718f1e325d7e34ab54f7ff4b4827373de39b3e26f82e1224ff518c05",
+    "requirements_desktop.txt": "fcf9a43b9c4833c759e9fc43512632daf2a17c0acd27b98ce639e98b34783008",
+    "rk_action_center.py": "0fa30d14a0785fee777886a77c9ae02327a03c8e570440151e6f665e8e766b05",
+    "rk_case_categories.py": "b5ec91229271c15963729ca6a783826688e49410672aa39eb6b6d59f6633e0ed",
+    "rk_caseflow.py": "3ceb78157e9b85b22965e2a746411a8ca9b6f5270f07f1e81a19976d92a6617d",
+    "rk_cloud.py": "fef079fc9f12708fedd15405a0cdc4db6d31979bcae7affcf77f2f77e1b00ea6",
+    "rk_cloud_server.py": "2cb961f27ea0931a12ffcc44d767db1a7f2e17559d16d1112fbd28d9d01edf1c",
+    "rk_core/__init__.py": "8d360b64c261b74bd25ce7e1887d4efe1d128dbc45b96ac5e603f635a5ce8bd4",
+    "rk_core/cloud_security.py": "6727269a302ccb7550e6893d19e81d0145d19f55141b9dfc9dce14c5ff3cfd32",
+    "rk_core/data_guard.py": "95645049b5a70b716fecebb20fa1c4bf5baa5fac05bd273e4d023cc56ad235ad",
+    "rk_core/data_lease.py": "73ce04bf8d9c51f92f1cdc810ee3c5390fc150220aa5d04a8bce94c0507f5891",
+    "rk_core/database.py": "2483f9606355f2c0304572afbf5f3677a6c5880652ba1642a5335d21f35e19e1",
+    "rk_core/db_identity.py": "e242559b25816ce625e03bfc7886a0ebef1680c1181ae3812175ab98fa72107b",
+    "rk_core/diagnostics.py": "4f3767a9be1a66c8ce0af5bf1edabcbb2f50a4cf71d7aaca4fb9458bac32d735",
+    "rk_core/draft_integrity.py": "8800fe606aa5bf5280c31a02759bd20c0536adc2cdc3723c0af95d38c70ce2dd",
+    "rk_core/file_transactions.py": "c05463da552d8333609e8a9bd243c748a560129e09a4b7d70e3dea27afb7eaaf",
+    "rk_core/files.py": "09742ea99edc238a427ffa482a47ca33c1bb7b36ebdb5e3a21e90a14d47f16fe",
+    "rk_core/helpers.py": "65d323766461b4213311a2c00709078ad8dba28fac56a2b913d853d528f7ec09",
+    "rk_core/http.py": "0ce8ad9e26aeb3040e469ac0569e8ed10e52c94dcce64d4c2cc7dae330bb1375",
+    "rk_core/recovery23.py": "915b1474a6ff5330548a7c8ebd0cfbdc79e250c78ee1292f1a7d3c426e8dfd28",
+    "rk_core/request_security.py": "062ca585e5ab887caf6547a4734b6975fceeaa5b161af41d820ab5443cf97f30",
+    "rk_core/runtime.py": "6311dea3f47afc2cb8ca2f9614a8d2df69d5c17ef6773362e114e03e5b7a97d9",
+    "rk_core/safe_paths.py": "fc502a4999847dc57472fca9ed0f35857099710129a418e8f1e9e35537d819db",
+    "rk_core/schema.py": "2f2697178a8045fefd36659fcc3d071f1b1eb82eb3c2b5275bb77f2d8fbd4bea",
+    "rk_core/schema_constraints23.py": "85c445f34e1544f7846417aeb69367dcc77872871afcebffda615bfcea35a6a8",
+    "rk_core/schema_profiles.py": "931c0233b8164094c33aeaa4971ce72de575f3d5623eda11fb6b2cea39871821",
+    "rk_core/schema_version.py": "29f7d64d7b520ed74e445c80e7ebe784baac79c24da7688cb7e3bd9b209c9673",
+    "rk_core/selftest_diagnostics.py": "d233141784406f65c31cbbf89cb1eadddc9d0788f73d17782471ded3371c6666",
+    "rk_core/snapshot_consistency.py": "50832eaa527cce4190535be849a63875c99952a8b5299e715ec0dea1fde977cb",
+    "rk_core/sql_identifiers.py": "2f7dbbe2fbed8ae60ef9a72658b5137a2ad1fb148d66e1003be2c5a101b6bbe9",
+    "rk_core/sync_atomic.py": "96f8d7e35ae3d64e9777e1924f202dce5ff8cd851e59262e806b082cb0bdd32f",
+    "rk_correspondence.py": "1c8444000e52affdda978126ba2f5857f34d5f828818d14213d89605fba7bbcb",
+    "rk_dashboard_data.py": "2a0f8162b3ad4f6cb5e4fba1864e2be186f9f4cfa8609cdc9deecd206eb59586",
+    "rk_dev3.py": "c012a9157f1c02cc7369c7135ace87a78ef71984f8715eb5154ffc40301905e0",
+    "rk_dev3_calendar.py": "34e1f4a8b8d303c055d4950cd50abade54dba6b1b7eba2f676e4c55d781937ee",
+    "rk_dev3_core.py": "1fc902e5ce5de52a4047433b3a120a8958ca84a3ebf768ada8e45e9ad341b272",
+    "rk_dev4.py": "e495e26dbbd610f38e1cca4d519198d3292b6e659026452f67f152a87186dfa8",
+    "rk_dev4_core.py": "7a5f60c877bdf8a99efe62200b641042130b3338512ccf26063b2144e5d59b61",
+    "rk_dev5_acl.py": "ec47b9d2af86cf6f85511815c24b9659468b349c9c49eca0add6b02036552069",
+    "rk_dev5_calendar_reconcile.py": "527d969ed491214876310999b24e68d0e166cfd83b1d4ec43ab6b7255f1f7aa2",
+    "rk_dev5_snapshot.py": "c4b46c447269124d6f83e58010fc67103231deb847fb46f737636ac8732fe9bb",
+    "rk_dev5_vault.py": "a9dcc8af78e38fc73a85ce07821fea0d2a3a47dcb2d000f4b5ec3cfc4c91028c",
+    "rk_dev7_stability.py": "c4f5b7f7d1a2f6660d0f65916ebf9e8525dfd9bce435541e375ef545e9b94cae",
+    "rk_document_data.py": "d4d5fc182567ba22ee7a644fb77144dc8a06242334c8910cf2013d2072bc7a0a",
+    "rk_document_hub.py": "f51dd02abe48036a0148a8fc67e19b7c4ae0adcc4b532f9fb3a3e423be91e058",
+    "rk_domains/__init__.py": "77fc4c0fb2fee92dcce32ad2b90e229e98197495049c7db768f09edeeef7851d",
+    "rk_domains/cases/__init__.py": "8d360b64c261b74bd25ce7e1887d4efe1d128dbc45b96ac5e603f635a5ce8bd4",
+    "rk_domains/cases/repository.py": "55ba8720401ebf38f935fcfde66911e73e2b6eeb9da93a1a51447c033116d0b2",
+    "rk_domains/correspondence/__init__.py": "8d360b64c261b74bd25ce7e1887d4efe1d128dbc45b96ac5e603f635a5ce8bd4",
+    "rk_domains/correspondence/rules.py": "69578936d78bd84ab723c9079359fe3705fc9f6f5995f2a12d7bc67f8f75845d",
+    "rk_domains/documents/__init__.py": "8d360b64c261b74bd25ce7e1887d4efe1d128dbc45b96ac5e603f635a5ce8bd4",
+    "rk_domains/documents/format_support.py": "fd5f377cc6cb234541a16c39c41ecf1062164f229d64c22da67e4f74acb964de",
+    "rk_domains/documents/ocr.py": "c359b9aa8b21d295c5aa4f3802b257bb2722e6529c4a504cc2cf7c1aa469f56b",
+    "rk_domains/documents/repository.py": "8d4711ba3bbebc7c97af7453b8f02e39555525395ece83698547bbd0a4ea1a91",
+    "rk_domains/http_backups.py": "eec6acb356629ef9852f97a549128c9a49a18c3aa9d9e2859039f19cface0de9",
+    "rk_domains/http_calendar.py": "540f9a218b5898e4d8e78b011bb5237c92852ae25c498e7a4c1a956c9b513e77",
+    "rk_domains/http_cases.py": "d046e1f166f79d23c26c5caaa9c48792271b0f1766c52c1a786f5aeb00eb35c9",
+    "rk_domains/http_documents.py": "021190a2327e8f910b66da929bacf8d91b3cd7a0be13653f78a377fa285e7ace",
+    "rk_domains/http_drafts.py": "74023130968e99091c24c2b818a98f81b81fdeb56648e83dc30ddcc3ef9479a7",
+    "rk_domains/http_entities.py": "5982c3703a1f363a898bd3ab9728bc28a4ba4dcb2c89c9f9e4c33c1eaff64d0a",
+    "rk_domains/http_law.py": "4067ec7bcf561566f95cffcc765fcdf53f4143494d30bf4b3900c8a3711bf69d",
+    "rk_domains/http_registry.py": "2fd8267b6aea8b9a2f41b74d2d92b80140de2bc0623fa76dd7812ec6138f1ab6",
+    "rk_domains/http_search.py": "0cac56786aa4d6d864bb2b2e662caec4c13b278034e41bc3c2e90c7322d62b08",
+    "rk_domains/http_tasks.py": "48002d983b1444de9cab72618b87d34ea5f6c21b5098d00e46635ea43a29339f",
+    "rk_domains/http_workspace.py": "6af62a1117c42f65c6792f94a9b15001b1ca792c2808a6811052524e7519e530",
+    "rk_domains/inbox/__init__.py": "8d360b64c261b74bd25ce7e1887d4efe1d128dbc45b96ac5e603f635a5ce8bd4",
+    "rk_domains/inbox/analysis.py": "fab64aa11ba314209184ba4873c09c4077465334544f9a8bdcbe87ea470b9675",
+    "rk_domains/inbox/service.py": "7545a74e79e823bcc4f9b9252a816eda8e4b574683f7ccbdfb10ceebb93fa3d2",
+    "rk_domains/inbox/worker.py": "f1b768b3ece573cdc91d734e75643daacf7df63603821b14aaaf361357edd8c3",
+    "rk_domains/ocr/__init__.py": "ceccd45e386b60e74054488a9d9fdd05313f5b3d3c84b8b9beca8842978f8630",
+    "rk_domains/ocr/worker.py": "d1eb02de7964cff67fe3ebc68bb067d73d924967035f8fce1d485d1fa39c1fe4",
+    "rk_domains/tasks/__init__.py": "8d360b64c261b74bd25ce7e1887d4efe1d128dbc45b96ac5e603f635a5ce8bd4",
+    "rk_domains/tasks/assignments.py": "524bb2439522b137add938c9618f9054f16b27429a232ad2313df9a1a5dc5079",
+    "rk_domains/terms/__init__.py": "8d360b64c261b74bd25ce7e1887d4efe1d128dbc45b96ac5e603f635a5ce8bd4",
+    "rk_domains/terms/validation.py": "ab232ea2febb767a0f71866e3f7139e9b56d9d08b9a6bc3fe0e418904564bfde",
+    "rk_inbox.py": "d9daa30827e0aa25ec0981ca30550e6c91ebc23110e321dcb165cbc875fb4dfc",
+    "rk_navigation.py": "1ef076a452f4736850beeeef15c2d4dbc5919736e91bddb39f29933e40192c9e",
+    "rk_paths.py": "7e681ca387d88e7094c8555849874cc4c234f1ed5893dca837dc673a8e8a042f",
+    "rk_record_navigation.py": "6f3086b99d2904d3e905ad069baf59b1a417138fd679422d81cf20ba787da2ef",
+    "rk_routes.py": "493fa391af117b7a578422b04b55e62dc1d26175f7d0581b447a0e2ed7449fd1",
+    "rk_search_data.py": "76678124d51b3ebb08ea074a4a1a6c408890afa0679db811bf027179efa979ff",
+    "rk_smart.py": "e75939e50e078c82c57e295d01765ef89e02725d931aef2e845ed9cddadbb1fe",
+    "rk_sql_audit.py": "4690ebe41c60abb08040a4eb2666f77ebcb3cc66e14605bac1bfabb98e15d9b2",
+    "rk_sync.py": "31e83170082f593945b638a3a5f501e5192a6cd3203ca54c4f0768e431b96cac",
+    "rk_unified_preview.py": "0bfbcbce40dbe1616aad7837a692a44e1ce6ffa1ffc0c4102b24747405b659c5",
+    "rk_ux.py": "ceb7757295b2e32da40bfe40eb952a6edaebfd7c7b9ac0101d735cd983480952",
+    "rk_ux6.py": "d5ab7c082c6ac339dde1c12df5bf2a74e4da87e23a18b618b9ab22558364d518",
+    "rk_workspace_plus.py": "97ec12e45d5df24a00d8ba74da8121944f7416e70fe6f6e275aeef037049f08f",
+    "schema_version.py": "52eaf4b51572d845c4b44a8a1cbc164012e0fa9430bf27fe0b90c01630ba6e93",
+    "start_linux_mac.sh": "e1a061413e6cdee154ed7095284955a7aa6a9836554f98c42935f5c0911d7220",
+    "start_server_linux_mac.sh": "e91b0639306da9303eff50a648935b3b551858ba6f01a72cfe6ad63776a4b130",
+    "start_server_windows.bat": "08f3b06f8fcea0e624e20591500b2b8b26125d6f4adc280ab86560560082470c",
+    "start_windows.bat": "96ae36156eae07454168f73f418a0b6b8fdc96fbab820e3f501231a3dc780776",
+    "tests_fixtures/rk_schema_332.sql": "0494ca59bef5e832d6bb9c1d3a8daa6a042d332483782707c5a920493e25f8ba",
+    "utworz_skrot.py": "60f33e3ed1ca4fd87257c945f7352426341e4b4b39fb80b2995dccd62d74f00a"
+  },
+  "hf1_findings": [
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "TEST_CASE_WORKSPACE.py",
+      "line": 37,
+      "detail": "Dynamiczny argument SQL; AST c5e956d7fb0508ab",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 37,
+      "sql_end": 37,
+      "column": 12,
+      "fingerprint": "c5e956d7fb0508abe2876847f84202d8fff283bd00182a085c1b871f1fb53a75",
+      "review_id": 1,
+      "category": "Test",
+      "reason": "Akceptacja w zakresie SQL: Wartość app.SCHEMA_VERSION jest stałą aplikacji; ustawienie PRAGMA w syntetycznym teście."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "TEST_DEV21_RECOVERY.py",
+      "line": 10,
+      "detail": "Dynamiczny argument SQL; AST f7248d9ba9abf8c4",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 10,
+      "sql_end": 10,
+      "column": 8,
+      "fingerprint": "f7248d9ba9abf8c4b9b3a05e915c1b9f0f10df9e7bab5b15e922f1c1a4c50a3e",
+      "review_id": 2,
+      "category": "Test",
+      "reason": "Akceptacja w zakresie SQL: Treść skryptu pochodzi z pliku tests_fixtures/rk_schema_332.sql w repozytorium, nie z danych klienta."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "TEST_DEV24_HOTFIX1.py",
+      "line": 44,
+      "detail": "Dynamiczny argument SQL; AST d54faec099f75e4c",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 44,
+      "sql_end": 44,
+      "column": 20,
+      "fingerprint": "d54faec099f75e4c5548965072cdc6aa93f17c038259c7e0e883cfb31461b22b",
+      "review_id": 3,
+      "category": "Test",
+      "reason": "Akceptacja w zakresie SQL: Liczby 7 i 1 z literalnej krotki; tymczasowe bazy."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "TEST_REFACTOR_CORE.py",
+      "line": 40,
+      "detail": "Dynamiczny argument SQL; AST 2e13843806cb50d8",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 40,
+      "sql_end": 40,
+      "column": 12,
+      "fingerprint": "2e13843806cb50d80bbfcc6583e24956375b63bbc76b8fc3cdd055ffdd491411",
+      "review_id": 4,
+      "category": "Test",
+      "reason": "Akceptacja w zakresie SQL: SCHEMA jest stałym tekstem DDL zdefiniowanym w module."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "app.py",
+      "line": 285,
+      "detail": "Dynamiczny argument SQL; AST 3008e8b23f6b6c54",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 285,
+      "sql_end": 285,
+      "column": 42,
+      "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+      "review_id": 5,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: Tabela pochodzi z literalnej krotki candidates; metadane tylko potwierdzają istnienie."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "app.py",
+      "line": 1939,
+      "detail": "Dynamiczny argument SQL; AST 3008e8b23f6b6c54",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 1939,
+      "sql_end": 1939,
+      "column": 29,
+      "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+      "review_id": 6,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: Tabela pochodzi z TRASH_TABLES, nie bezpośrednio z payload_json."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "app.py",
+      "line": 1959,
+      "detail": "Dynamiczny argument SQL; AST 81ac64740ac94d6e",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 1959,
+      "sql_end": 1959,
+      "column": 12,
+      "fingerprint": "81ac64740ac94d6ea56c7284d58d71772696fc361d7fb14946c94ba8a4dbea85",
+      "review_id": 7,
+      "category": "Parametry/kolumny",
+      "reason": "Akceptacja w zakresie SQL: Stała krotka version_cols; wartości dokumentu przekazywane w parametrach."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "app.py",
+      "line": 3230,
+      "detail": "Dynamiczny argument SQL; AST ce7303bfe8d3bda9",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 3230,
+      "sql_end": 3230,
+      "column": 31,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "review_id": 8,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: Filtry audytu: stałe klauzule SQL; wyszukiwanie LIKE i ID w params."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_case_categories.py",
+      "line": 99,
+      "detail": "Dynamiczny argument SQL; AST aaa1e3a0faa1d95c",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 99,
+      "sql_end": 101,
+      "column": 9,
+      "fingerprint": "aaa1e3a0faa1d95cd5e240c67fbc93c3a0fa5b36eca0bf008136e8949fa08d36",
+      "review_id": 9,
+      "category": "Parametry/kolumny",
+      "reason": "Akceptacja w zakresie SQL: Lista placeholderów ? z liczby ID, ID konwertowane na int i wiązane."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_caseflow.py",
+      "line": 109,
+      "detail": "Dynamiczny argument SQL; AST bffc1024b678f317",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 109,
+      "sql_end": 117,
+      "column": 13,
+      "fingerprint": "bffc1024b678f317aabb1eac87975b4b40c07007c1ed7c4e29ddbf8ce8e07a55",
+      "review_id": 10,
+      "category": "Parametry/kolumny",
+      "reason": "Akceptacja w zakresie SQL: Lista placeholderów ? dla porcji do 400 identyfikatorów; wartości wiązane."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_caseflow.py",
+      "line": 252,
+      "detail": "Dynamiczny argument SQL; AST ce7303bfe8d3bda9",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 252,
+      "sql_end": 252,
+      "column": 18,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "review_id": 11,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: SQL z literalnych fragmentów, wyszukiwany tekst w params."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_caseflow.py",
+      "line": 316,
+      "detail": "Dynamiczny argument SQL; AST 6ccb360443ce5a2d",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 316,
+      "sql_end": 316,
+      "column": 18,
+      "fingerprint": "6ccb360443ce5a2d85ecab5d1b467cd6a006ca60092373b4f9f3938849dd2ed5",
+      "review_id": 12,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: SQL z literalnych fragmentów, wyszukiwany tekst w args."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_core/database.py",
+      "line": 43,
+      "detail": "Dynamiczny argument SQL; AST 982fb8839508a6ad",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 43,
+      "sql_end": 43,
+      "column": 16,
+      "fingerprint": "982fb8839508a6ad8a208e7d29e6ed7044a11660cdc6d3a68a9a38171e9ffc8a",
+      "review_id": 13,
+      "category": "Migracja",
+      "reason": "Warunkowo: Wykonanie instrukcji wydzielonej ze skryptu migracji; bieżąca ścieżka initialize_database i jawne hooki przekazują skrypty źródłowe. Akceptacja zależna od wywołujących."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_core/database.py",
+      "line": 46,
+      "detail": "Dynamiczny argument SQL; AST 982fb8839508a6ad",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 46,
+      "sql_end": 46,
+      "column": 30,
+      "fingerprint": "982fb8839508a6ad8a208e7d29e6ed7044a11660cdc6d3a68a9a38171e9ffc8a",
+      "review_id": 14,
+      "category": "Migracja",
+      "reason": "Warunkowo: Końcowa instrukcja ze skryptu migracji; identyczna granica zaufania jak w linii 43."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_core/db_identity.py",
+      "line": 29,
+      "detail": "Dynamiczny argument SQL; AST 3008e8b23f6b6c54",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 29,
+      "sql_end": 29,
+      "column": 69,
+      "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+      "review_id": 15,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: Tabela z PROFILES albo CORE_COLUMNS, definiowanych w źródłach. Schemat zewnętrzny nie dostarcza tekstu identyfikatora."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_core/draft_integrity.py",
+      "line": 26,
+      "detail": "Dynamiczny argument SQL; AST 3008e8b23f6b6c54",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 26,
+      "sql_end": 26,
+      "column": 28,
+      "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+      "review_id": 16,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: Stałe nazwy writing_projects i draft_versions."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_core/schema.py",
+      "line": 308,
+      "detail": "Dynamiczny argument SQL; AST 3008e8b23f6b6c54",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 308,
+      "sql_end": 308,
+      "column": 38,
+      "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+      "review_id": 17,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: ensure_columns lokalny helper, wywoływany z literalnymi nazwami tabel."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_core/schema.py",
+      "line": 477,
+      "detail": "Dynamiczny argument SQL; AST a74c034b11c1b22a",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 477,
+      "sql_end": 477,
+      "column": 8,
+      "fingerprint": "a74c034b11c1b22a4c8cd703017d0faefa100a8aefb38ea6d46c45c0e2d051a0",
+      "review_id": 18,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: APPLICATION_ID to stała liczbowa 0x524B4341."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_core/schema.py",
+      "line": 479,
+      "detail": "Dynamiczny argument SQL; AST 73fe5931e0c3cc62",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 479,
+      "sql_end": 479,
+      "column": 8,
+      "fingerprint": "73fe5931e0c3cc62fab2cb67a4e9eaa9e74c0fcb8a84ba12a54eda0d3cf4a59d",
+      "review_id": 19,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: W bieżącym wywołaniu initialize_database schema_version=SCHEMA_VERSION, stała 334; akceptacja zależy od wywołania."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_core/schema_constraints23.py",
+      "line": 27,
+      "detail": "Dynamiczny argument SQL; AST a9032369e5d3b090",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 27,
+      "sql_end": 27,
+      "column": 18,
+      "fingerprint": "a9032369e5d3b0905704bd88144f8aa89a00149e68705e32ed1e34a84af6dec3",
+      "review_id": 20,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: Tabela z literalnego słownika FKS."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_core/schema_constraints23.py",
+      "line": 32,
+      "detail": "Dynamiczny argument SQL; AST acd2113f6fbe0e1e",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 32,
+      "sql_end": 32,
+      "column": 17,
+      "fingerprint": "acd2113f6fbe0e1e4a80634cd84a7d7dfa86697608c957ce020cbbfaad2d9eea",
+      "review_id": 21,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: Tabela z literalnego słownika UNIQUE."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_core/schema_constraints23.py",
+      "line": 35,
+      "detail": "Dynamiczny argument SQL; AST caff4f742a759bbd",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 35,
+      "sql_end": 35,
+      "column": 64,
+      "fingerprint": "caff4f742a759bbdf62358464e2f6c00c881557a433d3f84ff6428ce47b2bbb5",
+      "review_id": 22,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: Nazwa indeksu z metadanych SQLite cytowana przez podwojenie cudzysłowów."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_core/schema_constraints23.py",
+      "line": 38,
+      "detail": "Dynamiczny argument SQL; AST 3008e8b23f6b6c54",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 38,
+      "sql_end": 38,
+      "column": 30,
+      "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+      "review_id": 23,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: Tabela z literalnego słownika NOT_NULL."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_core/snapshot_consistency.py",
+      "line": 21,
+      "detail": "Dynamiczny argument SQL; AST 3008e8b23f6b6c54",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 21,
+      "sql_end": 21,
+      "column": 26,
+      "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+      "review_id": 24,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: Wewnętrzny helper _columns, wywołania z nazwami tabel zdefiniowanymi w kodzie."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_core/sync_atomic.py",
+      "line": 182,
+      "detail": "Dynamiczny argument SQL; AST 503ffebf475682e2",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 182,
+      "sql_end": 182,
+      "column": 40,
+      "fingerprint": "503ffebf475682e21d85b4ca2771ebb9dd034c4fd23b952ea2f42f4b4f061675",
+      "review_id": 25,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: Nazwa PRAGMA z literalnej krotki user_version, application_id, encoding."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_core/sync_atomic.py",
+      "line": 194,
+      "detail": "Dynamiczny argument SQL; AST d3466504416a189f",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 194,
+      "sql_end": 194,
+      "column": 36,
+      "fingerprint": "d3466504416a189f500102502bb7950fa9b3447818e6e00e46f76c940108243d",
+      "review_id": 26,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: Nazwa tabeli z metadanych SQLite prawidłowo cytowana; połączenie tylko do odczytu."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_correspondence.py",
+      "line": 158,
+      "detail": "Dynamiczny argument SQL; AST ce7303bfe8d3bda9",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 158,
+      "sql_end": 158,
+      "column": 19,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "review_id": 27,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: Filtry korespondencji to literalne klauzule; wartości w params."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_correspondence.py",
+      "line": 375,
+      "detail": "Dynamiczny argument SQL; AST 10623be21d55e98b",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 375,
+      "sql_end": 376,
+      "column": 20,
+      "fingerprint": "10623be21d55e98bc9578b8880d39f5b843867ebbda1c2b36afd863d3d263d1f",
+      "review_id": 28,
+      "category": "Parametry/kolumny",
+      "reason": "Akceptacja w zakresie SQL: Stała krotka cols, placeholdery z liczby kolumn, wartości wiązane."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_dev3.py",
+      "line": 135,
+      "detail": "Dynamiczny argument SQL; AST f2ba305417f3d77d",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 135,
+      "sql_end": 135,
+      "column": 18,
+      "fingerprint": "f2ba305417f3d77d7d44d83d8a3ab49237e923eaa7738792ba188cac331b1a53",
+      "review_id": 29,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: filter_sql wybierany z literalnych klauzul na podstawie roli i istnienia tabeli; parametry osobno."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_dev3.py",
+      "line": 136,
+      "detail": "Dynamiczny argument SQL; AST e3399ec02e4516f4",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 136,
+      "sql_end": 138,
+      "column": 20,
+      "fingerprint": "e3399ec02e4516f416a55fb93b172c73859c7bf3f40d742e8b88fd3a3ab6760d",
+      "review_id": 30,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: Ten sam filter_sql; LIMIT i OFFSET parametryzowane."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_dev3.py",
+      "line": 208,
+      "detail": "Dynamiczny argument SQL; AST af2af846688d019c",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 208,
+      "sql_end": 208,
+      "column": 18,
+      "fingerprint": "af2af846688d019c9a3fadc7298f414fa7d0742a7670af46afed2adb34a47ee2",
+      "review_id": 31,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: where to pusty tekst lub stała klauzula ACL; identyfikator użytkownika wiązany. Nie jest to audyt poprawności ACL."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_dev3_core.py",
+      "line": 212,
+      "detail": "Dynamiczny argument SQL; AST 6ccb360443ce5a2d",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 212,
+      "sql_end": 212,
+      "column": 13,
+      "fingerprint": "6ccb360443ce5a2d85ecab5d1b467cd6a006ca60092373b4f9f3938849dd2ed5",
+      "review_id": 32,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: Raport CSV: literalne WHERE/AND oraz ORDER BY; user_id wiązany."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_dev4.py",
+      "line": 87,
+      "detail": "Dynamiczny argument SQL; AST 1a19af6d09a7a5b1",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 87,
+      "sql_end": 87,
+      "column": 18,
+      "fingerprint": "1a19af6d09a7a5b17a962f767712020391d711bc8d4f9b21ad5eed578b6f2eac",
+      "review_id": 33,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: where wybierany z dwóch stałych wartości, ID użytkownika w params."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_dev4.py",
+      "line": 88,
+      "detail": "Dynamiczny argument SQL; AST 0f8ec597fb76adbe",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 88,
+      "sql_end": 91,
+      "column": 17,
+      "fingerprint": "0f8ec597fb76adbee208435d810f3d0073cdac3c69c684e7217ab01e005ff7cb",
+      "review_id": 34,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: Jak wyżej, LIMIT/OFFSET wiązane."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_dev7_stability.py",
+      "line": 53,
+      "detail": "Dynamiczny argument SQL; AST 59b86cea47d4e251",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 53,
+      "sql_end": 53,
+      "column": 18,
+      "fingerprint": "59b86cea47d4e25136b136735ce1a871451dc456660679a0a827b07347d2ee49",
+      "review_id": 35,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: Nazwa tabeli ze schematu ograniczona regexem fullmatch [A-Za-z_][A-Za-z0-9_]* i cytowana."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_domains/http_calendar.py",
+      "line": 104,
+      "detail": "Dynamiczny argument SQL; AST f38501764719e2d6",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 105,
+      "sql_end": 109,
+      "column": 20,
+      "fingerprint": "f38501764719e2d67f9afcfed35a32f8641fd89a6ea052a5fa6b27a713cf77e8",
+      "review_id": 36,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: Warunkowo dodawany wyłącznie literał AND t.case_id=? lub pusty tekst; daty i ID parametryzowane."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_domains/http_cases.py",
+      "line": 209,
+      "detail": "Dynamiczny argument SQL; AST ce7303bfe8d3bda9",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 209,
+      "sql_end": 209,
+      "column": 17,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "review_id": 37,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: Wyszukiwanie spraw: stałe filtry; wartości w params, sortowanie stałe."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_domains/http_documents.py",
+      "line": 158,
+      "detail": "Dynamiczny argument SQL; AST 9948d40ca7cd34ee",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 158,
+      "sql_end": 158,
+      "column": 24,
+      "fingerprint": "9948d40ca7cd34eef4054c3f25046f13f5552c97f902f9040469281fc6f05a5e",
+      "review_id": 38,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: Wykrywanie duplikatu: stałe zapytanie i opcjonalne AND d.id<>?, hash i ID jako parametry."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_domains/http_drafts.py",
+      "line": 44,
+      "detail": "Dynamiczny argument SQL; AST ce7303bfe8d3bda9",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 44,
+      "sql_end": 44,
+      "column": 31,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "review_id": 39,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: Lista projektów: stałe klauzule wyszukiwania i statusu; wartości w params."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_domains/http_tasks.py",
+      "line": 493,
+      "detail": "Dynamiczny argument SQL; AST ce7303bfe8d3bda9",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 493,
+      "sql_end": 493,
+      "column": 17,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "review_id": 40,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: Lista zadań: stałe warianty filtrów, wartości przekazane jako parametry."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_domains/http_workspace.py",
+      "line": 132,
+      "detail": "Dynamiczny argument SQL; AST ce7303bfe8d3bda9",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 132,
+      "sql_end": 132,
+      "column": 31,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "review_id": 41,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: Historia: stałe klauzule, tekst i ID w params."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_domains/http_workspace.py",
+      "line": 201,
+      "detail": "Dynamiczny argument SQL; AST ce7303bfe8d3bda9",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 201,
+      "sql_end": 201,
+      "column": 17,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "review_id": 42,
+      "category": "Stałe klauzule",
+      "reason": "Akceptacja w zakresie SQL: Lista podmiotów: stała klauzula wyszukiwania, tekst wiązany w params."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_domains/tasks/assignments.py",
+      "line": 34,
+      "detail": "Dynamiczny argument SQL; AST 3d4e950477912d92",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 34,
+      "sql_end": 36,
+      "column": 9,
+      "fingerprint": "3d4e950477912d92751b811de6139e786ae11905220b091180c805a8e5793d44",
+      "review_id": 43,
+      "category": "Parametry/kolumny",
+      "reason": "Akceptacja w zakresie SQL: Lista placeholderów ? z liczby ID, ID konwertowane na int i przekazywane osobno."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_record_navigation.py",
+      "line": 128,
+      "detail": "Dynamiczny argument SQL; AST 9c0a1acc6b66aa30",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 128,
+      "sql_end": 128,
+      "column": 21,
+      "fingerprint": "9c0a1acc6b66aa30c1175639f9eb05026ddd5f1f9b21d3d2a4d58acdff85dd43",
+      "review_id": 44,
+      "category": "Stały SQL w zmiennej",
+      "reason": "Akceptacja w zakresie SQL: sql jest bezpośrednio przypisanym stałym tekstem; rid jest parametrem."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_record_navigation.py",
+      "line": 147,
+      "detail": "Dynamiczny argument SQL; AST 8a526feabc1f53bc",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 147,
+      "sql_end": 147,
+      "column": 17,
+      "fingerprint": "8a526feabc1f53bcb49bf28580979b5e4ce56f353247fb1d731a2d1f5099255c",
+      "review_id": 45,
+      "category": "Stały SQL w zmiennej",
+      "reason": "Akceptacja w zakresie SQL: sql jest bezpośrednio przypisanym stałym tekstem; source_type i rid są parametrami."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_sync.py",
+      "line": 269,
+      "detail": "Dynamiczny argument SQL; AST ac032c573081798d",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 269,
+      "sql_end": 269,
+      "column": 34,
+      "fingerprint": "ac032c573081798d718649874cc3e601d7475381c9bee1e1c57b5fd47faaa3c7",
+      "review_id": 46,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: qtable to prawidłowo cytowana nazwa tabeli z metadanych, z podwojonymi cudzysłowami."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_sync.py",
+      "line": 384,
+      "detail": "Dynamiczny argument SQL; AST 0a91bd06f1e66054",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 384,
+      "sql_end": 384,
+      "column": 47,
+      "fingerprint": "0a91bd06f1e66054a98176781ca772e6491e64d9839a33ed7cf74d1be97e1e87",
+      "review_id": 47,
+      "category": "Parametry/kolumny",
+      "reason": "Akceptacja w zakresie SQL: Formatowanie %s wstawia wyłącznie listę ?, klucze z LOCAL_SETTING_KEYS wiązane."
+    },
+    {
+      "code": "SQL_DYNAMIC",
+      "severity": "medium",
+      "file": "rk_ux6.py",
+      "line": 76,
+      "detail": "Dynamiczny argument SQL; AST 59b86cea47d4e251",
+      "recommendation": "Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.",
+      "sql_start": 76,
+      "sql_end": 76,
+      "column": 17,
+      "fingerprint": "59b86cea47d4e25136b136735ce1a871451dc456660679a0a827b07347d2ee49",
+      "review_id": 48,
+      "category": "Identyfikatory/PRAGMA",
+      "reason": "Akceptacja w zakresie SQL: Nazwa tabeli ze schematu walidowana regexem i cytowana; dalsza operacja ma odrębną politykę usuwania."
     }
   ]
 }

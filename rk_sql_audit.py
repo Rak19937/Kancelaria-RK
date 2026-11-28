@@ -1,11 +1,14 @@
 """Conservative AST check for SQL execution arguments. No source execution.
 Not a taint analyzer: unresolved dynamic SQL is a review item, not a vulnerability.
-Only exact reviewed AST sites in unchanged files may be recorded as reviewed.
+Exact sites require an unchanged source/dependency inventory.
+A changed dependency reopens approvals; never auto-renew them.
 """
 from __future__ import annotations
 import ast
 import hashlib
 import json
+import os
+import sys
 from pathlib import Path
 
 LEDGER = Path('docs/security/sql_reviews_dev32.json')
@@ -46,12 +49,53 @@ def dynamic_sites(tree):
     return sorted(result,key=lambda x:(x['line'],x['column']))
 
 
+# Conservative dependency policy: cover Python, SQL, build/launcher and workflow
+# sources, including additions. Ignore generated caches/build outputs as the audit does.
+DEPENDENCY_EXCLUDED=frozenset(('.git','.venv','venv','build','dist','__pycache__','.pytest_cache','.mypy_cache'))
+DEPENDENCY_SUFFIXES=frozenset(('.py','.pyw','.sql','.spec','.sh','.bat','.cmd','.ps1','.vbs','.yml','.yaml','.toml'))
+
+
+def dependency_inventory(root):
+    root=Path(root)
+    result={}
+    def fail(error):
+        raise error
+    for folder,dirs,files in os.walk(root,topdown=True,followlinks=False,onerror=fail):
+        here=Path(folder)
+        dirs[:]=sorted(d for d in dirs if d not in DEPENDENCY_EXCLUDED)
+        for d in dirs:
+            if (here/d).is_symlink():
+                raise ValueError('Symlink directory in SQL dependency inventory: '+str(here/d))
+        for name in sorted(files):
+            p=here/name
+            if p.suffix.lower() not in DEPENDENCY_SUFFIXES and not (name.lower().startswith('requirements') and p.suffix.lower()=='.txt'):
+                continue
+            if p.is_symlink() or not p.is_file():
+                raise ValueError('Invalid SQL dependency: '+str(p))
+            # Git checkout line endings differ between Windows and Linux.
+            result[p.relative_to(root).as_posix()]=hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()
+    return dict(sorted(result.items()))
+
+
 def load_reviews(root):
     path=Path(root)/LEDGER
     if not path.exists():return {}
     doc=json.loads(path.read_text('utf-8'))
-    if doc.get('format')!=1 or not isinstance(doc.get('files'),dict):
+    if doc.get('format')==1:
+        print('SQL REVIEW STALE: legacy ledger has no dependency inventory',file=sys.stderr)
+        return {}
+    if doc.get('format')!=2 or not isinstance(doc.get('files'),dict) or not isinstance(doc.get('dependency_inventory'),dict):
         raise ValueError('Nieprawidłowy rejestr przeglądu SQL.')
+    try:
+        current=dependency_inventory(root)
+    except (OSError,ValueError) as exc:
+        print('SQL REVIEW STALE: dependency inventory unavailable: '+str(exc),file=sys.stderr)
+        return {}
+    expected=doc['dependency_inventory']
+    if current!=expected:
+        changed=sorted(k for k in set(current)|set(expected) if current.get(k)!=expected.get(k))
+        print(f'SQL REVIEW STALE: {len(changed)} changed dependencies; approvals reopened: '+', '.join(changed[:12]),file=sys.stderr)
+        return {}
     return doc['files']
 
 
