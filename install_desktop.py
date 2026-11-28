@@ -33,8 +33,8 @@ def log(msg=''):
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         with LOG_PATH.open('a', encoding='utf-8') as f:
             f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {line}\n")
-    except Exception:
-        pass
+    except OSError as exc:
+        print("Błąd dziennika instalacji: "+type(exc).__name__,file=sys.stderr)
 
 
 def run(cmd, timeout=1800):
@@ -112,8 +112,8 @@ def main():
     try:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         LOG_PATH.write_text('RK KANCELARIA 0.2.0-dev2 — instalacja Desktop\n', encoding='utf-8')
-    except Exception:
-        pass
+    except OSError as exc:
+        print('Błąd inicjalizacji dziennika instalacji: '+type(exc).__name__,file=sys.stderr)
     log('================================================')
     log(' RK KANCELARIA 0.2.0-dev2 — INSTALACJA DESKTOP')
     log('================================================')

@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import sqlite3
 import threading
+import time
 from rk_core.data_guard import data_guard
 from rk_core.failure_diagnostics import report_failure
 from rk_domains.inbox.analysis import analyze_letter
@@ -265,13 +266,15 @@ def start_worker(app):
 
 
 def stop_worker(timeout=3):
+    deadline=time.monotonic()+max(0,timeout)
     with _LOCK:
         worker=_WORKER
         _STOP.set();_WAKE.set()
-    # Wait until any already-running database write has exited its critical section.
-    with data_guard(): pass
+    lock=data_guard()
+    if not lock.acquire(timeout=max(0,deadline-time.monotonic())):return False
+    lock.release()
     if worker is not None and worker is not threading.current_thread():
-        worker.join(timeout)
+        worker.join(max(0,deadline-time.monotonic()))
     return worker is None or not worker.is_alive()
 
 

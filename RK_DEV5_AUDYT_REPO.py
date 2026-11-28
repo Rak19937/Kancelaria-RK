@@ -18,7 +18,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from rk_sql_audit import inspect_sql, load_reviews
-from rk_other_audit import executable_hit, apply_other_reviews
+from rk_other_audit import executable_hit, apply_other_reviews, ast_risk_hits
 
 EXCLUDED={'.git','.venv','venv','build','dist','__pycache__','.pytest_cache','.mypy_cache'}
 SENSITIVE_SUFFIXES={'.sqlite','.sqlite3','.sqlite3-wal','.sqlite3-shm','.pfx','.p12','.pem','.key'}
@@ -94,9 +94,13 @@ def run(root:Path, out:Path|None=None):
             scopes.extend(n for n in node.body if isinstance(n,ast.ClassDef))
         for code,sev,regex,note in FINDINGS:
             lines=s.splitlines()
-            for i,line in enumerate(lines,1):
-                if regex.search(line) and not line.lstrip().startswith('#') and executable_hit(tree,code,i):
-                    _f(findings,code,sev,rel,i,line.strip(),note)
+            if code in ('BROAD_EXCEPT_PASS','EVAL_OR_EXEC'):
+                for i in ast_risk_hits(tree,code):
+                    _f(findings,code,sev,rel,i,lines[i-1].strip(),note)
+            else:
+                for i,line in enumerate(lines,1):
+                    if regex.search(line) and not line.lstrip().startswith('#'):
+                        _f(findings,code,sev,rel,i,line.strip(),note)
         pending, accepted = inspect_sql(tree,s,rel,sql_reviews)
         for site in pending:
             _f(findings,'SQL_DYNAMIC','medium',rel,site['line'], 'Dynamiczny argument SQL; AST '+site['fingerprint'][:16], 'Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.')
@@ -177,6 +181,7 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--root',type=Path,default=Path('.'))
     cli.add_argument('--out',type=Path,default=Path('RAPORT_DEV5_AUDYT_REPO.json'))
+    cli.add_argument('--strict',action='store_true',help='Nie pozwalaj na wydanie z nierozliczonymi ostrzeżeniami.')
     a=cli.parse_args()
     report=run(a.root,a.out)
     print(f"Przeskanowano plikow: {report['files_checked']}; Python: {report['python_files']}; ",
@@ -184,4 +189,4 @@ if __name__=='__main__':
           f"ostrzezenia: {sum(report['counts'].values())-report['critical_count']}")
     print(f"SQL do przeglądu: {report['sql_unreviewed_count']}; SQL zaakceptowane z rejestru: {report['sql_reviewed_count']}")
     print(f"Raport: {a.out}")
-    if report['critical_count']:raise SystemExit(1)
+    if report['critical_count'] or (a.strict and (report['findings'] or report['truncated_findings'])):raise SystemExit(1)

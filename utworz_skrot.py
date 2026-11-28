@@ -158,8 +158,8 @@ def open_folder_select(path: str):
     except Exception:
         try:
             os.startfile(os.path.dirname(path))
-        except Exception:
-            pass
+        except OSError as exc:
+            print("Nie otwarto folderu skrótu: "+type(exc).__name__,file=sys.stderr)
 
 
 def main():

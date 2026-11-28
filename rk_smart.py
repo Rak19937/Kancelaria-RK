@@ -547,8 +547,10 @@ def update_law_from_eli(con: sqlite3.Connection, code: str) -> tuple[str, int]:
         found = find_latest_consolidated_act(code)
         if found:
             latest.update(found)
-    except Exception:
-        pass
+    except Exception as exc:
+        from rk_core.failure_diagnostics import report_failure
+        report_failure("law.metadata_lookup",exc)
+        raise RuntimeError("Nie potwierdzono aktualności metadanych aktu. Zachowano dotychczasową wersję.") from exc
 
     year = int(latest.get("year") or act["year"] or 0)
     pos = int(latest.get("pos") or latest.get("position") or act["position"] or 0)
@@ -559,9 +561,10 @@ def update_law_from_eli(con: sqlite3.Connection, code: str) -> tuple[str, int]:
         meta = _http_json(f"https://api.sejm.gov.pl/eli/acts/DU/{year}/{pos}")
         if isinstance(meta, dict):
             latest = {**latest, **meta}
-    except Exception:
-        # Brak odpowiedzi metadanych nie blokuje pobrania samego tekstu.
-        pass
+    except Exception as exc:
+        from rk_core.failure_diagnostics import report_failure
+        report_failure("law.act_metadata",exc)
+        raise RuntimeError("Nie potwierdzono metadanych aktu. Zachowano dotychczasową wersję.") from exc
 
     html_url = f"https://api.sejm.gov.pl/eli/acts/DU/{year}/{pos}/text.html"
     pdf_url = f"https://api.sejm.gov.pl/eli/acts/DU/{year}/{pos}/text.pdf"

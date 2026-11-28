@@ -65,8 +65,8 @@ def _early_message_box(title: str, text: str, error: bool = False) -> None:
         root=tk.Tk(); root.withdraw()
         (messagebox.showerror if error else messagebox.showinfo)(title,text)
         root.destroy()
-    except Exception:
-        pass
+    except Exception as exc:
+        report_failure('desktop.early_dialog',exc)
 
 
 _PRE_RUNTIME = resolve_runtime_paths(__file__)
@@ -91,7 +91,8 @@ def _sync_peer_for_runtime():
             peer = Path(peer_hint).expanduser()
             if peer.exists():
                 return peer.resolve()
-    except Exception:
+    except Exception as exc:
+        report_failure('desktop.peer_lookup',exc)
         return None
     return None
 
@@ -115,8 +116,8 @@ def _prestart_sync() -> bool:
                 # Konflikt wymaga jawnego wyboru; synchronizator robi backup celu.
                 rk_sync.run_gui(inst, port)
                 return rk_sync.status(inst, port).get('same', False)
-        except Exception:
-            pass
+        except Exception as recovery_error:
+            report_failure('desktop.prestart_sync',recovery_error)
         _early_message_box('RK KANCELARIA — synchronizacja',
                     'Nie można bezpiecznie zsynchronizować danych przed uruchomieniem.\n\n'
                     + str(exc) + '\n\nUruchom SYNCHRONIZUJ.bat albo zamknij drugą kopię programu.', True)
@@ -193,7 +194,9 @@ def prepare_backend():
         except Exception as exc:
             last=exc; time.sleep(.08)
     try: stop_backend(server)
-    except Exception as shutdown_error: report_failure('desktop.startup_cleanup',shutdown_error)
+    except Exception as shutdown_error:
+        report_failure('desktop.startup_cleanup',shutdown_error)
+        raise RuntimeError('Backend nie wystartował i nie potwierdzono jego zatrzymania.') from shutdown_error
     raise RuntimeError(f'Backend nie wystartował: {last}')
 
 
@@ -206,6 +209,7 @@ def stop_backend(server) -> None:
     except Exception as exc:
         report_failure('desktop.backend_close',exc); failure=failure or exc
     if failure is not None: raise RuntimeError('Nie zatrzymano bezpiecznie backendu') from failure
+    if not getattr(server,'drain_confirmed',False):raise RuntimeError('Brak potwierdzenia wygaszenia HTTP')
 
 
 def self_test() -> int:
@@ -225,7 +229,7 @@ def self_test() -> int:
         traceback.print_exc(); return 1
     finally:
         if server is not None: stop_backend(server)
-        app.stop_worker()
+        if not app.stop_worker(15):raise RuntimeError('Nie zatrzymano kolejki OCR podczas self-testu')
         if _SELFTEST_DIR is not None:
             try: shutil.rmtree(_SELFTEST_DIR)
             except FileNotFoundError: log('Katalog testowy już nie istnieje.')
@@ -428,7 +432,7 @@ def main() -> int:
 
         class MainWindow(QMainWindow):
             def __init__(self):
-                super().__init__(); self._closing=False; self._close_pending=False; self._close_generation=0
+                super().__init__(); self._closing=False; self._close_pending=False; self._close_generation=0; self._page_loading=True
                 self.setWindowTitle(f'{app.APP_NAME} {app.VERSION}' + (' — Portable' if app.APP_MODE == 'portable' else ''))
                 if not icon.isNull(): self.setWindowIcon(icon)
                 self.resize(1480,920); self.setMinimumSize(1024,680)
@@ -441,6 +445,8 @@ def main() -> int:
                 st=self.view.settings(); st.setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled,True); st.setAttribute(QWebEngineSettings.WebAttribute.LocalStorageEnabled,True); st.setAttribute(QWebEngineSettings.WebAttribute.FullScreenSupportEnabled,True)
                 self.profile.downloadRequested.connect(self.on_download)
                 self.view.renderProcessTerminated.connect(self.render_terminated)
+                self.view.loadStarted.connect(lambda: setattr(self,"_page_loading",True))
+                self.view.loadFinished.connect(lambda ok: setattr(self,"_page_loading",not ok))
                 # Przycisk „Zamknij program” działa przez lokalny znacznik. Dzięki
                 # temu backend nie próbuje ubijać procesu GUI z wątku HTTP.
                 self.exit_timer=QTimer(self); self.exit_timer.setInterval(300); self.exit_timer.timeout.connect(self.check_exit_request); self.exit_timer.start()
@@ -467,7 +473,7 @@ def main() -> int:
 
             def render_terminated(self,status,code):
                 log(f'Proces renderujący Qt zakończył się: status={status}, code={code}')
-                QMessageBox.warning(self,'RK KANCELARIA','Moduł wyświetlania został zrestartowany. Dane w bazie nie zostały utracone.\nWidok zostanie przeładowany.')
+                QMessageBox.warning(self,'RK KANCELARIA','Moduł wyświetlania uległ awarii. Zatwierdzone transakcje pozostają w bazie, ale niezapisane zmiany mogły zostać utracone. Sprawdź dane po przeładowaniu.')
                 QTimer.singleShot(300,self.view.reload)
 
             def closeEvent(self,event):
@@ -501,6 +507,7 @@ def main() -> int:
                     if result=='saved': finish(True)
                     elif result=='pending': QTimer.singleShot(100,poll)
                     else: finish(False)
+                if self._page_loading:finish(False);return
                 try: self.page.runJavaScript("typeof window.rkPrepareClose==='function'?window.rkPrepareClose():'unavailable'",received)
                 except Exception as exc: report_failure('desktop.autosave_start',exc); finish(False)
                 QTimer.singleShot(20000,lambda: finish(False) if current() else None)
@@ -511,10 +518,12 @@ def main() -> int:
         stop_backend(server)
         if not app.stop_worker(15): raise RuntimeError('Nie zatrzymano kolejki OCR; pominięto backup i synchronizację')
         server=None
+        backup_confirmed=False
         try:
-            when,path=app.create_shutdown_backup(); log(f'Backup przy zamykaniu: {when} {path}')
+            result=app.create_shutdown_backup(); log(f'Backup przy zamykaniu: {result[0]} {result[1]}')
             status,info=app.ensure_full_daily_backup(refresh=True); log(f'Pełny backup: {status} — {info}')
-            if status!='OK': message_box('RK KANCELARIA — backup','Nie wykonano pełnej kopii. Sprawdź klucz i dziennik techniczny.',True)
+            backup_confirmed=app.backup_ok(result) and status=='OK'
+            if not backup_confirmed:message_box('RK KANCELARIA — backup','Nie potwierdzono obu zaszyfrowanych kopii. Automatyczna synchronizacja nie zostanie uruchomiona. Sprawdź klucz i dziennik.',True)
         except Exception as exc:
             report_failure('desktop.shutdown_backup',exc)
             message_box('RK KANCELARIA — backup','Nie potwierdzono wykonania kopii przy zamknięciu. Sprawdź dziennik techniczny.',True)
@@ -526,8 +535,8 @@ def main() -> int:
             report_failure('desktop.release_lock',exc)
             message_box('RK KANCELARIA — blokada','Nie potwierdzono zwolnienia blokady. Synchronizacja nie została uruchomiona.',True)
             return 1
-        _postclose_sync()
-        return int(rc)
+        if backup_confirmed:_postclose_sync()
+        return int(rc) if backup_confirmed else 1
     except Exception as exc:
         details=''.join(traceback.format_exception(type(exc),exc,exc.__traceback__)); log(details)
         if server is not None:
@@ -540,11 +549,11 @@ def main() -> int:
             except Exception as worker_error:
                 report_failure('desktop.emergency_worker',worker_error); safe_to_release=False
             if safe_to_release:
-                try: app.create_shutdown_backup()
+                try: app.require_backup_result(app.create_shutdown_backup())
                 except Exception as backup_error: report_failure('desktop.emergency_backup',backup_error)
             else:
                 app_lock_acquired=False  # retain OS lease until process termination
-        if app_lock_acquired:
+        if app_lock_acquired and not app._HTTP_DRAIN_FAILED:
             try:
                 import rk_sync
                 rk_sync.release_app_lock(app.DATA_DIR)

@@ -8,12 +8,14 @@ from pathlib import Path, PurePosixPath
 import sqlite3
 import zipfile
 from rk_core.data_guard import data_guard
+from rk_core.memory_backup import snapshot_connection, serialized_image, MAX_DATABASE_BYTES
+from rk_core.backup_policy import BoundedBytesIO
 from rk_core.safe_paths import tree, check_db_path, open_regular
 import stat
 
 MAX_MEMBER = 256 * 1024 * 1024  # existing restore limit for attachments
 MAX_UNPACKED = 2 * 1024**3
-MAX_ZIP = 512 * 1024**2
+MAX_ZIP = 256 * 1024**2
 MAX_MEMBERS = 25000
 
 
@@ -62,10 +64,14 @@ def expected_files(con):
 
 
 def verify_restorable_database(db_path, archive_names, hashes=None, *, max_schema=None):
-    check_db_path(db_path)
     from rk_core.db_identity import check_identity
     from rk_core.schema_version import SCHEMA_VERSION
-    with contextlib.closing(sqlite3.connect(Path(db_path).resolve().as_uri()+"?mode=ro",uri=True)) as con:
+    if isinstance(db_path,sqlite3.Connection):
+        manager=contextlib.nullcontext(db_path)
+    else:
+        check_db_path(db_path)
+        manager=contextlib.closing(sqlite3.connect(Path(db_path).resolve().as_uri()+"?mode=ro",uri=True))
+    with manager as con:
         con.execute('PRAGMA trusted_schema=OFF')
         check_identity(con, SCHEMA_VERSION if max_schema is None else max_schema)
         if max_schema is not None and con.execute('PRAGMA user_version').fetchone()[0]>max_schema:
@@ -126,65 +132,53 @@ def _files(roots):
 
 def capture_snapshot(*, db_path, data_dir, files_dir, drafts_dir, sqlite_backup,
                      version, schema_version, stamp, temporary_name):
-    """Return a validated ZIP in the existing RK restore format.
+    """Authenticated-format ZIP, with a bounded in-memory DB snapshot.
 
-    Hash the exact streamed bytes, not a second read of a changing file.
-    Compare the complete inventory and metadata before/after copying. The
-    process data lock covers DB snapshot and managed files together.
+    sqlite_backup is an optional dependency-injection hook used by synthetic
+    tests; it receives a memory connection, never a plaintext path.
+    data_dir and temporary_name remain accepted for API compatibility.
     """
     with data_guard():
-        tmp = data_dir / temporary_name
-        roots = ((files_dir, 'dokumenty'), (drafts_dir, 'projekty_pism'))
-        try:
-            check_db_path(db_path)
-            before = _files(roots)
-            if len(before) + 1 > MAX_MEMBERS:
-                raise RuntimeError('Za dużo plików do przywrócenia')
-            sqlite_backup(db_path, tmp)
-            with contextlib.closing(sqlite3.connect(tmp)) as con:
-                with con:
-                    con.execute('DELETE FROM user_sessions')
-                    con.execute("DELETE FROM app_settings WHERE key IN ('backup_key_dpapi','backup_key_verifier','cloud_token')")
-                if con.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
-                    raise RuntimeError('Snapshot: błąd integralności SQLite')
-                if con.execute('PRAGMA foreign_key_check').fetchone() is not None:
-                    raise RuntimeError('Snapshot: naruszenie kluczy obcych')
-                missing = sorted(set(expected_files(con)) - set(before))
-                if missing:
-                    raise RuntimeError(f'Brak {len(missing)} plików powiązanych z bazą. Pierwszy: {missing[0]}')
-            db_size = tmp.stat().st_size
-            if db_size > 1024**3 or db_size + sum(x[1] for x in before.values()) > MAX_UNPACKED:
-                raise RuntimeError('Snapshot przekracza limit przywracania')
-            out = io.BytesIO()
-            hashes = {}
-            with zipfile.ZipFile(out, 'w', compression=zipfile.ZIP_DEFLATED) as z:
-                for name, f in [('sprawnik.sqlite3', tmp)] + [(n,x[0]) for n,x in before.items()]:
-                    h = hashlib.sha256()
-                    with open_regular(f) as src, z.open(name, 'w', force_zip64=True) as dst:
-                        for chunk in iter(lambda: src.read(1024*1024), b''):
-                            h.update(chunk); dst.write(chunk)
-                    hashes[name] = h.hexdigest()
-                verify_restorable_database(tmp, hashes, hashes, max_schema=schema_version)
-                if before != _files(roots):
-                    raise RuntimeError('Dane zmieniły się podczas snapshotu. Ponów operację po zamknięciu edytorów.')
-                meta = {'format':'RK-KANCELARIA-DATA-SNAPSHOT', 'version':1,
-                        'app_version':version, 'schema_version':schema_version,
-                        'created_at':stamp, 'file_sha256':hashes}
-                z.writestr('snapshot.json', json.dumps(meta, ensure_ascii=False, indent=2))
-            if out.tell() > MAX_ZIP:
-                raise RuntimeError('ZIP przekracza limit przywracania 512 MB')
-            raw = out.getvalue()
-            # Reopen archive and confirm all streamed bytes match the manifest.
-            with zipfile.ZipFile(io.BytesIO(raw)) as z:
-                from rk_dev5_snapshot import validate_snapshot_members
-                validate_snapshot_members(z)
-                for name, digest in hashes.items():
-                    h = hashlib.sha256()
-                    with z.open(name) as src:
-                        for chunk in iter(lambda: src.read(1024*1024), b''):
-                            h.update(chunk)
-                    if h.hexdigest() != digest:
-                        raise RuntimeError('Błąd weryfikacji snapshotu: '+name)
-            return raw
-        finally:
-            tmp.unlink(missing_ok=True)
+        roots=((files_dir,'dokumenty'),(drafts_dir,'projekty_pism'))
+        before=_files(roots)
+        if len(before)+1>MAX_MEMBERS:raise RuntimeError('Za dużo plików do przywrócenia')
+        with snapshot_connection(db_path) as con:
+            if sqlite_backup is not None:sqlite_backup(db_path,con)
+            con.execute('PRAGMA secure_delete=ON')
+            with con:
+                con.execute('DELETE FROM user_sessions')
+                con.execute("DELETE FROM app_settings WHERE key IN ('backup_key_dpapi','backup_key_verifier','cloud_token')")
+            # Deleted tokens must not survive in free pages of the exported DB.
+            con.execute('VACUUM')
+            if con.execute('PRAGMA foreign_key_check').fetchone() is not None:
+                raise RuntimeError('Snapshot: naruszenie kluczy obcych')
+            missing=sorted(set(expected_files(con))-set(before))
+            if missing:raise RuntimeError(f'Brak {len(missing)} plików powiązanych z bazą. Pierwszy: {missing[0]}')
+            image=serialized_image(con)
+        if len(image)+sum(x[1] for x in before.values())>MAX_UNPACKED:raise RuntimeError('Snapshot przekracza limit przywracania')
+        out=BoundedBytesIO(MAX_ZIP)
+        hashes={'sprawnik.sqlite3':hashlib.sha256(image).hexdigest()}
+        with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED) as z:
+            z.writestr('sprawnik.sqlite3',image)
+            for name,(f,_,_,_) in before.items():
+                h=hashlib.sha256()
+                with open_regular(f) as src,z.open(name,'w',force_zip64=True) as dst:
+                    for chunk in iter(lambda:src.read(1024*1024),b''):
+                        h.update(chunk);dst.write(chunk)
+                hashes[name]=h.hexdigest()
+            with contextlib.closing(sqlite3.connect(':memory:')) as check:
+                check.deserialize(image)
+                verify_restorable_database(check,hashes,hashes,max_schema=schema_version)
+            if before!=_files(roots):raise RuntimeError('Dane zmieniły się podczas snapshotu. Ponów operację po zamknięciu edytorów.')
+            meta={'format':'RK-KANCELARIA-DATA-SNAPSHOT','version':1,'app_version':version,'schema_version':schema_version,'created_at':stamp,'file_sha256':hashes}
+            z.writestr('snapshot.json',json.dumps(meta,ensure_ascii=False,indent=2))
+        raw=out.getvalue()
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            from rk_dev5_snapshot import validate_snapshot_members
+            validate_snapshot_members(z)
+            for name,digest in hashes.items():
+                h=hashlib.sha256()
+                with z.open(name) as src:
+                    for chunk in iter(lambda:src.read(1024*1024),b''):h.update(chunk)
+                if h.hexdigest()!=digest:raise RuntimeError('Błąd weryfikacji snapshotu: '+name)
+        return raw

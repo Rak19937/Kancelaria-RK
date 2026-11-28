@@ -53,9 +53,7 @@ class Fixture(unittest.TestCase):
             con.row_factory=sqlite3.Row;con.execute('PRAGMA foreign_keys=ON')
             with con:yield con
     def snapshot(self, backup=None):
-        def default(src,dst):
-            with contextlib.closing(sqlite3.connect(src)) as a, contextlib.closing(sqlite3.connect(dst)) as b:a.backup(b)
-        return capture_snapshot(db_path=self.dbpath,data_dir=self.root,files_dir=self.files,drafts_dir=self.drafts,sqlite_backup=backup or default,version='test',schema_version=333,stamp='2026-11-27T12:00:00',temporary_name='.snapshot.sqlite3')
+        return capture_snapshot(db_path=self.dbpath,data_dir=self.root,files_dir=self.files,drafts_dir=self.drafts,sqlite_backup=backup,version='test',schema_version=333,stamp='2026-11-27T12:00:00',temporary_name='.snapshot.sqlite3')
 
 class QueueTests(Fixture):
     def test_both_kinds_same_queue(self):
@@ -144,7 +142,7 @@ class SnapshotTests(Fixture):
         self.assertFalse((self.root/'.snapshot.sqlite3').exists())
     def test_external_change_during_backup_rejected(self):
         def change(src,dst):
-            with contextlib.closing(sqlite3.connect(src)) as a,contextlib.closing(sqlite3.connect(dst)) as b:a.backup(b)
+            self.assertIsInstance(dst,sqlite3.Connection)
             (self.files/'sprawa_1'/'pismo.txt').write_bytes(b'changed after copying DB')
         with self.assertRaisesRegex(RuntimeError,'zmieniły'):self.snapshot(change)
     def test_restore_missing_files_rejected(self):

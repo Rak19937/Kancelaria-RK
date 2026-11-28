@@ -449,8 +449,9 @@ def backup_destination(data_dir: Path, label: str) -> Path:
         old = sorted((x for x in parent.iterdir() if x.is_dir()), key=lambda x: x.stat().st_mtime, reverse=True)
         for stale in old[SYNC_BACKUP_RETENTION:]:
             shutil.rmtree(stale, ignore_errors=True)
-    except Exception:
-        pass
+    except Exception as exc:
+        from rk_core.failure_diagnostics import report_failure
+        report_failure("sync.retention",exc)
     return root
 
 
@@ -690,8 +691,9 @@ def _default_portable_for_this_copy() -> Path:
     if peer:
         try:
             return Path(peer).expanduser().resolve()
-        except Exception:
-            pass
+        except Exception as exc:
+            from rk_core.failure_diagnostics import report_failure
+            report_failure("sync.peer_path",exc)
     return portable_data_dir()
 
 

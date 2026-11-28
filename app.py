@@ -76,6 +76,10 @@ from rk_dev3_core import ensure_dev3_schema, encrypt_vault, decrypt_vault, MAGIC
 from rk_paths import resolve_runtime_paths, installed_data_dir
 from rk_core.schema import initialize_database
 from rk_core.failure_diagnostics import report_failure
+from rk_core.backup_policy import (backup_ok, require_backup_result, read_bounded,
+    checked_write, write_encrypted_database, MAX_ENCRYPTED_DATABASE_BYTES)
+from rk_core.memory_backup import sqlite_snapshot_bytes, MAX_DATABASE_BYTES
+from rk_core.http_lifecycle import DrainableHTTPServer
 from rk_core.schema_version import SCHEMA_VERSION as CURRENT_SCHEMA_VERSION
 from rk_core.sync_atomic import pending_sync_journal
 from rk_core.request_security import csrf_for_session, csrf_valid, csrf_html, same_origin_request
@@ -191,8 +195,8 @@ def _legacy_candidates() -> list[Path]:
     # W trybie Installed będzie to DB_PATH i zostanie automatycznie pominięta przez add().
     try:
         add(installed_data_dir() / "sprawnik.sqlite3")
-    except Exception:
-        pass
+    except Exception as exc:
+        report_failure("legacy.installed_candidate",exc)
 
     # Poprzednie paczki rozpakowane obok bieżącej wersji.
     parents = {RUNTIME_PATHS.app_dir.parent}
@@ -338,7 +342,8 @@ def installed_import_source() -> tuple[Path, Path] | None:
             return None
         if _looks_like_sqlite(src_db):
             return src_dir, src_db
-    except Exception:
+    except Exception as exc:
+        report_failure("installed.source_probe",exc)
         return None
     return None
 
@@ -383,11 +388,27 @@ def _check_pending_storage():
     checked_chain(PENDING_RESTORE_DB.with_suffix('.sqlite3.tmp'),missing=True)
 
 
+def _require_empty_pending():
+    _check_pending_storage()
+    if PENDING_RESTORE_MARKER.exists():raise RuntimeError('Przywrócenie już zaplanowano.')
+    candidates=(PENDING_RESTORE_DB,PENDING_RESTORE_DB.with_suffix('.sqlite3.tmp'))
+    for p in candidates:
+        if p.exists() or any(Path(str(p)+suffix).exists() for suffix in ('-wal','-shm','-journal','.migracja_tmp')):
+            raise RuntimeError('Zachowano pliki poprzedniego przygotowania. Wymagana ręczna weryfikacja.')
+    for p in (PENDING_IMPORT_DOCS,PENDING_IMPORT_DRAFTS):
+        if p.exists() and (not p.is_dir() or any(p.iterdir())):
+            raise RuntimeError('Zachowano pliki poprzedniego przygotowania. Wymagana ręczna weryfikacja.')
+    if PENDING_RESTORE_DIR.exists():
+        allowed={PENDING_IMPORT_DOCS.name,PENDING_IMPORT_DRAFTS.name}
+        if any(p.name not in allowed for p in PENDING_RESTORE_DIR.iterdir()):
+            raise RuntimeError('Nieznane pozostałości przygotowania. Zachowano je do weryfikacji.')
+
+
 @guarded
 def schedule_installed_import() -> tuple[bool, str]:
     """Przygotuj bezpieczny import Installed -> bieżący Portable. Podmiana bazy następuje po restarcie."""
     if PENDING_RESTORE_MARKER.exists(): return False,'Przywrócenie już zaplanowano.'
-    try:_check_pending_storage()
+    try:_require_empty_pending()
     except Exception as exc:return False,str(exc)
     src = installed_import_source()
     if not src:
@@ -639,9 +660,16 @@ def client_closing(tab_id: str) -> None:
         if not _CLIENT_TABS:
             _CLIENT_EMPTY_SINCE = now
 
-class AppServer(ThreadingHTTPServer):
-    daemon_threads = True
-    allow_reuse_address = True
+class AppServer(DrainableHTTPServer):
+    """All HTTP handlers must exit before backup/sync/lease release."""
+    def server_close(self):
+        global _HTTP_DRAIN_FAILED
+        _HTTP_DRAIN_FAILED=True
+        super().server_close()
+        _HTTP_DRAIN_FAILED=False
+
+
+_HTTP_DRAIN_FAILED=False
 
 
 def auto_shutdown_monitor(server: ThreadingHTTPServer) -> None:
@@ -774,31 +802,33 @@ def recover_database_if_needed() -> str:
     if used:raise RuntimeError('Brak aktywnej bazy wcześniej używanej kancelarii. Użyj ODZYSKAJ_DANE.bat. Nie utworzono pustej bazy.')
     return ''
 
+def _prune_encrypted_backups(folder,pattern,retention):
+    # Never erase historical plaintext/failed staging automatically. Retention
+    # of completed encrypted copies occurs only after a new verified write.
+    try:
+        from rk_core.safe_paths import checked_chain
+        files=[]
+        for path in folder.glob(pattern):
+            checked_chain(path);files.append(path)
+        for path in sorted(files,key=lambda x:x.stat().st_mtime_ns,reverse=True)[retention:]:
+            try:path.unlink()
+            except OSError as exc:report_failure('backup.retention_unlink',exc)
+    except (OSError,RuntimeError) as exc:report_failure('backup.retention',exc)
+
+
 @guarded
 def create_shutdown_backup(retention: int = 30) -> tuple[str,str]:
     try:
-        if not DB_PATH.exists(): return '—',''
-        ok,why=sqlite_integrity(DB_PATH)
-        if not ok: return 'błąd',f'Nie wykonano kopii: {why}'
-        CLOSE_BACKUPS_DIR.mkdir(parents=True,exist_ok=True)
+        if not DB_PATH.exists(): return '—','Brak bazy źródłowej.'
+        with db() as con: secret=backup_secret_for_write(con)
         stamp=datetime.now().strftime('%Y%m%d_%H%M%S_%f')
-        plain=CLOSE_BACKUPS_DIR/f'.tmp_close_{stamp}.sqlite3'; _sqlite_backup(DB_PATH,plain)
-        try:
-            with db() as con: secret=backup_secret(con)
-        except Exception:
-            secret=backup_secret_standalone()
-        if secret:
-            dest=CLOSE_BACKUPS_DIR/f'rk_kancelaria_close_{stamp}.sqlite3.rkenc'
-            atomic_write_bytes(dest,encrypted_blob(plain.read_bytes(),secret)); plain.unlink(missing_ok=True)
-        else:
-            dest=CLOSE_BACKUPS_DIR/f'rk_kancelaria_close_{stamp}.sqlite3'; durable_replace(plain,dest)
-        files=sorted(list(CLOSE_BACKUPS_DIR.glob('rk_kancelaria_close_*.sqlite3'))+list(CLOSE_BACKUPS_DIR.glob('rk_kancelaria_close_*.sqlite3.rkenc')),key=lambda x:x.stat().st_mtime,reverse=True)
-        for old in files[max(2,int(retention)):]:
-            try: old.unlink()
-            except OSError: pass
-        return datetime.fromtimestamp(dest.stat().st_mtime).strftime('%d.%m.%Y %H:%M'),str(dest)
+        dest=CLOSE_BACKUPS_DIR/f'rk_kancelaria_close_{stamp}.sqlite3.rkenc'
+        result=write_encrypted_database(DB_PATH,dest,secret,encrypted_blob,decrypted_blob)
+        _prune_encrypted_backups(CLOSE_BACKUPS_DIR,'rk_kancelaria_close_*.sqlite3.rkenc',max(2,int(retention)))
+        return result
     except Exception as exc:
-        log_event(f'Backup przy zamykaniu: {exc}','ERROR'); return 'błąd',str(exc)
+        report_failure('backup.shutdown',exc)
+        return 'błąd','Nie potwierdzono zaszyfrowanej kopii przy zamknięciu. Sprawdź klucz, miejsce i dziennik.'
 
 def _allowed_backup_by_token(token: str) -> Path | None:
     name=Path(unquote(token or '')).name
@@ -812,18 +842,17 @@ def _allowed_backup_by_token(token: str) -> Path | None:
 
 
 @guarded
-def schedule_backup_restore(backup_path: Path) -> tuple[bool,str]:
-    if PENDING_RESTORE_MARKER.exists(): return False,"Przywrócenie już zaplanowano."
+def schedule_backup_restore(backup_path: Path, passphrase='') -> tuple[bool,str]:
     try:
-        _check_pending_storage()
-        from rk_core.safe_paths import open_regular
-        PENDING_RESTORE_DIR.mkdir(parents=True,exist_ok=True)
-        with open_regular(backup_path) as f:raw=f.read()
+        _require_empty_pending()
+        raw=read_bounded(backup_path,MAX_ENCRYPTED_DATABASE_BYTES)
         if backup_path.name.endswith('.rkenc'):
-            with db() as con: secret=backup_secret(con)
-            if not secret: return False,'Backup jest zaszyfrowany, ale bieżący klucz nie jest dostępny.'
-            raw=decrypted_blob(raw,secret)
-        tmp=PENDING_RESTORE_DB.with_suffix('.sqlite3.tmp'); atomic_write_bytes(tmp,raw)
+            with db() as con: raw=backup_decrypt_database(raw,con,passphrase)
+        if len(raw)>MAX_DATABASE_BYTES or not raw.startswith(b'SQLite format 3\x00'):
+            return False,'Nieprawidłowy lub zbyt duży obraz bazy SQLite.'
+        PENDING_RESTORE_DIR.mkdir(parents=True,exist_ok=True)
+        tmp=PENDING_RESTORE_DB.with_suffix('.sqlite3.tmp')
+        atomic_write_bytes(tmp,raw)
         ok,why=sqlite_integrity(tmp)
         if not ok: tmp.unlink(missing_ok=True); return False,f'Wybrana kopia nie przeszła kontroli SQLite: {why}'
         hashes=verify_data_tree(tmp,FILES_DIR,DRAFTS_DIR,max_schema=SCHEMA_VERSION)
@@ -831,7 +860,10 @@ def schedule_backup_restore(backup_path: Path) -> tuple[bool,str]:
         atomic_write_bytes(PENDING_RESTORE_MARKER,json.dumps({'source':backup_path.name,'scheduled_at':datetime.now().isoformat(timespec='seconds'),'staged_hashes':hashes},ensure_ascii=False).encode('utf-8'))
         return True,'Kopia została zweryfikowana. Zostanie przywrócona przy następnym uruchomieniu RK KANCELARIA.'
     except Exception as exc:
-        log_event(f'Planowanie restore {backup_path}: {exc}','ERROR'); return False,str(exc)
+        report_failure('backup.schedule_restore',exc)
+        # Preserve evidence on uncertain write. No automatic deletion or overwrite.
+        if PENDING_RESTORE_MARKER.exists():return False,'Stan planowania niepewny. Zachowano przygotowane pliki; sprawdź odzyskiwanie przed restartem.'
+        return False,'Nie zaplanowano przywrócenia. Sprawdź hasło, integralność i pozostałości przygotowania.'
 
 
 def full_snapshot_format(header: bytes) -> str:
@@ -1449,33 +1481,39 @@ def save_document_file_version(con: sqlite3.Connection, document_id: int, author
 def create_data_snapshot_zip() -> tuple[bytes,str]:
     stamp=datetime.now().strftime('%Y%m%d_%H%M%S')
     raw=capture_snapshot(db_path=DB_PATH,data_dir=DATA_DIR,files_dir=FILES_DIR,drafts_dir=DRAFTS_DIR,
-        sqlite_backup=_sqlite_backup,version=VERSION,schema_version=SCHEMA_VERSION,
+        sqlite_backup=None,version=VERSION,schema_version=SCHEMA_VERSION,
         stamp=datetime.now().isoformat(timespec='seconds'),temporary_name=f'.snapshot_{uuid.uuid4().hex}.sqlite3')
     return raw,f'RK_KANCELARIA_snapshot_{stamp}.zip'
 
 
 def ensure_full_daily_backup(refresh=False):
-    """Encrypted full recovery point; old SQLite-only backups remain compatible."""
+    """Authenticated full backup; verify before replacing a recovery point."""
     with data_guard():
         try:
-            with db() as con: secret=backup_secret(con)
-            if len(secret)<12:
-                return 'pominięto','Pełna kopia automatyczna wymaga klucza backupu (min. 12 znaków).'
-            folder=DATA_DIR/'backup_pelny';folder.mkdir(parents=True,exist_ok=True)
-            dest=folder/f'rk_full_{date.today().isoformat()}.zip.rkenc'
-            if dest.exists() and not refresh:
-                return 'OK',str(dest)
+            with db() as con: secret=backup_secret_for_write(con)
+            folder=DATA_DIR/'backup_pelny'
+            day=date.today().isoformat()
+            dest=folder/f'rk_full_{day}.zip.rkenc'
+            existing=sorted(folder.glob(f'rk_full_{day}*.zip.rkenc'),key=lambda p:p.stat().st_mtime_ns,reverse=True)
+            if existing and not refresh:
+                try:
+                    candidate=existing[0]
+                    raw=decrypt_vault(read_bounded(candidate,720*1024*1024),secret)
+                    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                        validate_snapshot_members(z)
+                        verify_snapshot_manifest(z,json.loads(z.read('snapshot.json')),allow_legacy=False)
+                    return 'OK',str(candidate)
+                except Exception as exc:report_failure('backup.full_reuse',exc)
+            if dest.exists():dest=folder/f'rk_full_{day}_{datetime.now().strftime("%H%M%S_%f")}.zip.rkenc'
             raw,_=create_data_snapshot_zip()
             encrypted=encrypt_vault(raw,secret)
-            if decrypt_vault(encrypted,secret)!=raw:
-                raise RuntimeError('Weryfikacja szyfrowania pełnej kopii nie powiodła się')
-            atomic_write_bytes(dest,encrypted)
-            old=sorted(folder.glob('rk_full_*.zip.rkenc'),key=lambda p:p.name,reverse=True)
-            for p in old[7:]:p.unlink(missing_ok=True)
+            if decrypt_vault(encrypted,secret)!=raw:raise RuntimeError('Weryfikacja szyfrowania pełnej kopii nie powiodła się')
+            checked_write(dest,encrypted)
+            _prune_encrypted_backups(folder,'rk_full_*.zip.rkenc',7)
             return 'OK',str(dest)
         except Exception as exc:
-            log_event('Pełna kopia automatyczna: '+str(exc),'ERROR')
-            return 'błąd',str(exc)
+            report_failure('backup.full',exc)
+            return 'błąd','Nie potwierdzono pełnej zaszyfrowanej kopii. Sprawdź klucz, miejsce i dziennik.'
 
 
 def cloud_config(con: sqlite3.Connection) -> dict[str,str]:
@@ -1492,7 +1530,7 @@ def cloud_config(con: sqlite3.Connection) -> dict[str,str]:
 @guarded
 def schedule_data_snapshot_restore(raw: bytes, source: str='snapshot', cloud_version: int=0) -> tuple[bool,str]:
     """Zweryfikuj pełny snapshot i przygotuj bezpieczne przełączenie po restarcie."""
-    try:_check_pending_storage()
+    try:_require_empty_pending()
     except Exception as exc:return False,str(exc)
     if PENDING_RESTORE_MARKER.exists():
         return False,'Przywrócenie jest już zaplanowane. Uruchom program ponownie.'
@@ -1606,8 +1644,8 @@ def audit(con: sqlite3.Connection, case_id: int | None, entity_type: str, entity
                 merged=_merge_audit_descriptions(last['description'] or '',description)
                 con.execute("UPDATE audit_log SET description=?,created_at=CURRENT_TIMESTAMP WHERE id=?",(merged[:1800],last['id']))
                 return
-        except Exception:
-            pass
+        except Exception as exc:
+            report_failure("audit.merge",exc)
     con.execute("INSERT INTO audit_log(case_id,entity_type,entity_id,action,description,author) VALUES(?,?,?,?,?,?)",
                 (case_id,entity_type,entity_id,action[:80],description[:1800],author[:120]))
 
@@ -1769,11 +1807,84 @@ def _dpapi_unprotect(data: bytes) -> bytes:
     finally: ctypes.windll.kernel32.LocalFree(outb.pbData)
 
 
+def _new_backup_verifier(secret):
+    salt=secrets.token_bytes(16)
+    value=hashlib.pbkdf2_hmac('sha256',secret.encode('utf-8'),salt,600000)
+    return 'pbkdf2-sha256$600000$'+salt.hex()+'$'+value.hex()
+
+
+def _backup_verifier_matches(verifier,secret):
+    if not verifier:return True
+    if re.fullmatch(r'[0-9a-f]{64}',verifier):
+        return hmac.compare_digest(verifier,hashlib.sha256(('RK-KANCELARIA:'+secret).encode()).hexdigest())
+    parts=verifier.split('$')
+    if len(parts)!=4 or parts[:2]!=['pbkdf2-sha256','600000'] or not re.fullmatch(r'[0-9a-f]{32}',parts[2]) or not re.fullmatch(r'[0-9a-f]{64}',parts[3]):return False
+    value=hashlib.pbkdf2_hmac('sha256',secret.encode('utf-8'),bytes.fromhex(parts[2]),600000)
+    return hmac.compare_digest(value,bytes.fromhex(parts[3]))
+
+
+def _dpapi_file_bytes(path, *, missing=False):
+    from rk_core.safe_paths import checked_chain
+    state=checked_chain(path,missing=missing)
+    if state is None:return b''
+    return read_bounded(path,1024*1024)
+
+
+def _write_dpapi_file(path,protected):
+    from rk_core.safe_paths import checked_chain
+    checked_chain(path,missing=True)
+    if not protected or len(protected)>1024*1024:raise ValueError('Nieprawidłowy chroniony klucz DPAPI')
+    atomic_write_bytes(path,protected)
+    if _dpapi_file_bytes(path)!=protected:raise OSError('Nie potwierdzono chronionego klucza DPAPI')
+
+
+def _archive_dpapi_key(protected):
+    if not protected:return
+    path=BACKUP_KEY_FILE.with_name(BACKUP_KEY_FILE.name+'.history.'+hashlib.sha256(protected).hexdigest())
+    prior=_dpapi_file_bytes(path,missing=True)
+    if prior and prior!=protected:raise RuntimeError('Niezgodna historia DPAPI')
+    if not prior:_write_dpapi_file(path,protected)
+
+
+def backup_secret_for_write(con, *, upgrade=True):
+    secret=backup_secret(con)
+    if len(secret)<12:raise RuntimeError('Nie ma dostępnego klucza backupu (minimum 12 znaków). Nie utworzono jawnej kopii.')
+    verifier=settings_get(con,'backup_key_verifier','')
+    if not _backup_verifier_matches(verifier,secret):
+        raise RuntimeError('Klucz środowiskowy nie zgadza się z zapisanym weryfikatorem. Potwierdź zmianę w Bezpieczeństwie.')
+    if upgrade and not verifier.startswith('pbkdf2-sha256$'):settings_set(con,'backup_key_verifier',_new_backup_verifier(secret))
+    return secret
+
+
+def backup_decrypt_database(raw,con,passphrase=''):
+    from cryptography.fernet import InvalidToken
+    if passphrase:
+        return decrypted_blob(raw,passphrase)
+    candidates=[]
+    current=backup_secret(con)
+    if current:candidates.append(current)
+    if os.name=='nt':
+        paths=[BACKUP_KEY_FILE.with_name(BACKUP_KEY_FILE.name+'.previous')]
+        # Bounded automatic attempts. Explicit historical password remains available.
+        paths.extend(sorted(BACKUP_KEY_FILE.parent.glob(BACKUP_KEY_FILE.name+'.history.*'))[-8:])
+        for path in paths:
+            try:
+                protected=_dpapi_file_bytes(path,missing=True)
+                if protected:
+                    secret=_dpapi_unprotect(protected).decode('utf-8')
+                    if secret and secret not in candidates:candidates.append(secret)
+            except Exception as exc:report_failure('backup.history_read',exc)
+    for secret in candidates:
+        try:return decrypted_blob(raw,secret)
+        except (InvalidToken,ValueError):continue
+    raise ValueError('Nie uwierzytelniono kopii. Podaj hasło właściwe dla tej kopii.')
+
+
 def backup_secret_standalone() -> str:
     env=os.getenv('RK_BACKUP_KEY','').strip()
     if env: return env
     if os.name=='nt' and BACKUP_KEY_FILE.is_file():
-        try: return _dpapi_unprotect(BACKUP_KEY_FILE.read_bytes()).decode('utf-8')
+        try: return _dpapi_unprotect(_dpapi_file_bytes(BACKUP_KEY_FILE)).decode('utf-8')
         except Exception as exc:
             report_failure('backup.standalone_key',exc)
             return ''
@@ -1790,12 +1901,14 @@ def backup_secret(con: sqlite3.Connection) -> str:
             secret=_dpapi_unprotect(protected).decode('utf-8')
             if not secret: raise ValueError('DPAPI zwróciło pusty klucz')
             verifier=settings_get(con,'backup_key_verifier','')
-            if verifier and not hmac.compare_digest(verifier,hashlib.sha256(('RK-KANCELARIA:'+secret).encode()).hexdigest()):
+            if verifier and not _backup_verifier_matches(verifier,secret):
                 raise ValueError('Niezgodny weryfikator klucza')
             # The database is authoritative when readable. Repair missing OR stale sidecar.
-            if not BACKUP_KEY_FILE.is_file() or BACKUP_KEY_FILE.read_bytes()!=protected:
-                atomic_write_bytes(BACKUP_KEY_FILE,protected)
-            if BACKUP_KEY_FILE.read_bytes()!=protected:
+            if _dpapi_file_bytes(BACKUP_KEY_FILE,missing=True)!=protected:
+                old=_dpapi_file_bytes(BACKUP_KEY_FILE,missing=True)
+                if old:_archive_dpapi_key(old)
+                _write_dpapi_file(BACKUP_KEY_FILE,protected)
+            if _dpapi_file_bytes(BACKUP_KEY_FILE)!=protected:
                 raise OSError('Nie potwierdzono kopii DPAPI')
             return secret
         except Exception as exc:
@@ -1804,7 +1917,7 @@ def backup_secret(con: sqlite3.Connection) -> str:
             return ''
     secret=backup_secret_standalone()
     verifier=settings_get(con,'backup_key_verifier','')
-    if secret and verifier and not hmac.compare_digest(verifier,hashlib.sha256(('RK-KANCELARIA:'+secret).encode()).hexdigest()):
+    if secret and verifier and not _backup_verifier_matches(verifier,secret):
         report_failure('backup.standalone_mismatch',ValueError())
         return ''
     return secret
@@ -1816,7 +1929,7 @@ def save_backup_secret(con: sqlite3.Connection, secret: str) -> bool:
     env=os.getenv('RK_BACKUP_KEY','').strip()
     if env:
         if not hmac.compare_digest(env.encode('utf-8'),secret.encode('utf-8')): return False
-        settings_set(con,'backup_key_verifier',hashlib.sha256(('RK-KANCELARIA:'+secret).encode()).hexdigest())
+        settings_set(con,'backup_key_verifier',_new_backup_verifier(secret))
         return True
     if os.name!='nt': return False
     protected=_dpapi_protect(secret.encode('utf-8'))
@@ -1824,16 +1937,18 @@ def save_backup_secret(con: sqlite3.Connection, secret: str) -> bool:
     # Preserve one prior DPAPI-protected recovery key before replacement. The
     # previous DB blob, if present, is authoritative; never write a plaintext key.
     old_blob=settings_get(con,'backup_key_dpapi','')
-    previous=base64.b64decode(old_blob,validate=True) if old_blob else (BACKUP_KEY_FILE.read_bytes() if BACKUP_KEY_FILE.is_file() else b'')
+    previous=base64.b64decode(old_blob,validate=True) if old_blob else _dpapi_file_bytes(BACKUP_KEY_FILE,missing=True)
     if previous and previous!=protected:
         previous_path=BACKUP_KEY_FILE.with_name(BACKUP_KEY_FILE.name+'.previous')
-        atomic_write_bytes(previous_path,previous)
-        if previous_path.read_bytes()!=previous: raise OSError('Nie potwierdzono poprzedniej kopii DPAPI')
+        _archive_dpapi_key(_dpapi_file_bytes(previous_path,missing=True))
+        _archive_dpapi_key(previous)
+        _write_dpapi_file(previous_path,previous)
     # Verify the durable file before changing settings; a failed write cannot report success.
-    atomic_write_bytes(BACKUP_KEY_FILE,protected)
-    if BACKUP_KEY_FILE.read_bytes()!=protected: raise OSError('Nie potwierdzono kopii DPAPI')
+    old_sidecar=_dpapi_file_bytes(BACKUP_KEY_FILE,missing=True)
+    if old_sidecar and old_sidecar!=protected:_archive_dpapi_key(old_sidecar)
+    _write_dpapi_file(BACKUP_KEY_FILE,protected)
     settings_set(con,'backup_key_dpapi',base64.b64encode(protected).decode())
-    settings_set(con,'backup_key_verifier',hashlib.sha256(('RK-KANCELARIA:'+secret).encode()).hexdigest())
+    settings_set(con,'backup_key_verifier',_new_backup_verifier(secret))
     return True
 
 
@@ -2027,33 +2142,31 @@ def purge_old_trash() -> None:
 
 @guarded
 def ensure_daily_backup() -> tuple[str,str]:
-    """Jedna automatyczna kopia SQLite dziennie, zachowujemy 30 najnowszych.
-
-    Jeśli skonfigurowano klucz szyfrowania, kopia jest zapisywana jako .rkenc.
-    """
+    """One verified encrypted SQLite backup per day. No plaintext fallback."""
     try:
-        if not DB_PATH.exists() or not _looks_like_sqlite(DB_PATH): return '—',''
-        DAILY_BACKUPS_DIR.mkdir(parents=True,exist_ok=True); today=date.today().strftime('%Y%m%d')
-        existing=sorted(list(DAILY_BACKUPS_DIR.glob(f'rk_kancelaria_{today}_*.sqlite3'))+list(DAILY_BACKUPS_DIR.glob(f'rk_kancelaria_{today}_*.sqlite3.rkenc')))
-        if existing: p=existing[-1]
-        else:
-            stamp=datetime.now().strftime('%H%M%S'); tmp=DAILY_BACKUPS_DIR/f'.tmp_{today}_{stamp}.sqlite3'; _sqlite_backup(DB_PATH,tmp)
-            with db() as con: secret=backup_secret(con)
-            if secret:
-                try:
-                    enc=encrypted_blob(tmp.read_bytes(),secret); p=DAILY_BACKUPS_DIR/f'rk_kancelaria_{today}_{stamp}.sqlite3.rkenc'; atomic_write_bytes(p,enc); tmp.unlink(missing_ok=True)
-                except Exception:
-                    tmp.unlink(missing_ok=True)
-                    raise RuntimeError('Nie zapisano kopii: szyfrowanie zawiodło. Nie utworzono jawnej kopii SQLite.')
-            else:
-                p=DAILY_BACKUPS_DIR/f'rk_kancelaria_{today}_{stamp}.sqlite3'; durable_replace(tmp,p)
-        all_files=sorted(list(DAILY_BACKUPS_DIR.glob('rk_kancelaria_*.sqlite3'))+list(DAILY_BACKUPS_DIR.glob('rk_kancelaria_*.sqlite3.rkenc')),key=lambda x:x.stat().st_mtime,reverse=True)
-        for old in all_files[30:]:
-            try: old.unlink()
-            except OSError: pass
-        ts=datetime.fromtimestamp(p.stat().st_mtime).strftime('%d.%m.%Y %H:%M')
-        return ts,str(p)
-    except Exception as e: return 'błąd',str(e)
+        if not DB_PATH.exists() or not _looks_like_sqlite(DB_PATH): return '—','Brak prawidłowej bazy źródłowej.'
+        with db() as con: secret=backup_secret_for_write(con)
+        today=date.today().strftime('%Y%m%d')
+        existing=sorted(DAILY_BACKUPS_DIR.glob(f'rk_kancelaria_{today}_*.sqlite3.rkenc'),reverse=True)
+        # Do not reuse a damaged backup, or one encrypted under a different key.
+        for p in existing[:1]:
+            try:
+                raw=decrypted_blob(read_bounded(p,MAX_ENCRYPTED_DATABASE_BYTES),secret)
+                if len(raw)>MAX_DATABASE_BYTES or not raw.startswith(b'SQLite format 3\x00'):raise ValueError('Nieprawidłowa kopia')
+                with contextlib.closing(sqlite3.connect(':memory:')) as check:
+                    check.deserialize(raw)
+                    check.execute('PRAGMA trusted_schema=OFF')
+                    if check.execute('PRAGMA integrity_check').fetchall()!=[('ok',)] or check.execute('PRAGMA foreign_key_check').fetchone() is not None:raise ValueError('Naruszona integralność kopii')
+                return datetime.fromtimestamp(p.stat().st_mtime).strftime('%d.%m.%Y %H:%M'),str(p)
+            except Exception as exc:report_failure('backup.daily_reuse',exc)
+        stamp=datetime.now().strftime('%H%M%S_%f')
+        p=DAILY_BACKUPS_DIR/f'rk_kancelaria_{today}_{stamp}.sqlite3.rkenc'
+        result=write_encrypted_database(DB_PATH,p,secret,encrypted_blob,decrypted_blob)
+        _prune_encrypted_backups(DAILY_BACKUPS_DIR,'rk_kancelaria_*.sqlite3.rkenc',30)
+        return result
+    except Exception as exc:
+        report_failure('backup.daily',exc)
+        return 'błąd','Nie potwierdzono zaszyfrowanej kopii dziennej. Skonfiguruj klucz lub sprawdź dziennik.'
 
 
 def user_display_name(row) -> str:
@@ -2149,8 +2262,8 @@ def display_case_signature(case_id: int, court_signature: str = '', internal_sig
             ).fetchone()
         if row and (row['signature'] or '').strip():
             result=(row['signature'].strip(), (row['label'] or 'Sygnatura innego organu').strip())
-    except Exception:
-        pass
+    except Exception as exc:
+        report_failure("signature.lookup",exc)
     if cache is not None:
         cache[case_id]=result
     return result
@@ -2227,8 +2340,8 @@ def build_case_pdf(case_id: int, sections: set[str]) -> tuple[bytes, str]:
     if font_path:
         try:
             pdfmetrics.registerFont(TTFont('SprawnikFont',font_path)); font_name='SprawnikFont'
-        except Exception:
-            pass
+        except Exception as exc:
+            report_failure('pdf.font_fallback',exc)
     normal=ParagraphStyle('SprawnikNormal',parent=styles['BodyText'],fontName=font_name,fontSize=9.5,leading=12,spaceAfter=4)
     small=ParagraphStyle('SprawnikSmall',parent=normal,fontSize=8,leading=10,textColor=colors.HexColor('#5c6674'))
     h1=ParagraphStyle('SprawnikH1',parent=styles['Heading1'],fontName=font_name,fontSize=18,leading=22,spaceAfter=8)
@@ -2393,10 +2506,13 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
         self.end_headers();self.wfile.write(data)
 
     def redirect(self, url: str):
+        url=str(url or '/')
+        if not url.startswith('/') or url.startswith('//') or '\\' in url or any(ord(c)<32 or ord(c)==127 for c in url):url='/'
+        url=quote(url,safe="/%?=&:#-._~!$'()*+,;@[]")
         if getattr(self,'_autosave_mode',False) and getattr(self,'_rk_autosave_committed',False):
             self._rk_autosave_committed=False
-            self.send_response(204); self.send_header('X-RK-Autosave-Ack','1'); self.send_header('Cache-Control','no-store'); self.end_headers(); return
-        self.send_response(303); self.send_header("Location", url); self.end_headers()
+            self.send_response(204); self.send_header('X-RK-Autosave-Ack','1'); self.send_header('X-RK-Autosave-Location',url); self.send_header('Cache-Control','no-store'); self.end_headers(); return
+        self.send_response(303); self.send_header('Location',url); self.end_headers()
 
     def send_no_content(self):
         self.send_response(204); self.send_header('Cache-Control','no-store'); self.end_headers()
@@ -2493,7 +2609,7 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
         old_timeout = sock.gettimeout()
         try:
             sock.settimeout(0.25)
-            while True:
+            while not getattr(self.server,"draining",threading.Event()).is_set():
                 try:
                     first = sock.recv(2)
                 except socket.timeout:
@@ -2513,6 +2629,7 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
                     raw = self._recv_exact(sock, 8)
                     if raw is None: break
                     length = struct.unpack('!Q', raw)[0]
+                if not masked or length>4096 or (opcode>=8 and length>125):break
                 mask = self._recv_exact(sock, 4) if masked else b''
                 if masked and mask is None: break
                 payload = self._recv_exact(sock, length) if length else b''
@@ -2538,10 +2655,11 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
             except OSError: pass
             client_closing(tab_id)
 
-    @staticmethod
-    def _recv_exact(sock, count: int):
+    def _recv_exact(self, sock, count: int):
         data = bytearray()
+        deadline=time.monotonic()+3
         while len(data) < count:
+            if time.monotonic()>=deadline or getattr(self.server,"draining",threading.Event()).is_set():return None
             try:
                 chunk = sock.recv(count - len(data))
             except socket.timeout:
@@ -3323,6 +3441,8 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
         if not self.require_admin(): return
         with db() as con:
             configured=bool(backup_secret(con)); dpapi=bool(settings_get(con,'backup_key_dpapi','')); verifier=bool(settings_get(con,'backup_key_verifier',''))
+            try:backup_secret_for_write(con,upgrade=False)
+            except Exception as exc:configured=False;report_failure('backup.security_status',exc)
         try: import cryptography; crypto='Dostępna'
         except Exception: crypto='BRAK — zainstaluj: pip install cryptography'
         tcmd=find_tesseract(); ocr_lang=ocr_language_for(tcmd) if tcmd else '';
@@ -3334,8 +3454,8 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
         with db() as con:
             ocr_queue=con.execute("SELECT COUNT(*) FROM rk_ocr_jobs WHERE state IN ('queued','processing')").fetchone()[0]
         msg=f"<div class='notice'>{esc(message)}</div>" if message else ''
-        status='Skonfigurowany' if configured else 'Nie skonfigurowany'
-        body=f"""<div class='topbar'><div><h1>Bezpieczeństwo</h1><div class='sub'>Klucz szyfrowania backupów i stan ochrony danych.</div></div></div>{msg}<div class='grid'><div class='card span6 security-card'><h2>Szyfrowanie backupów</h2><p><b>Status klucza:</b> {status}<br><b>Biblioteka cryptography:</b> {esc(crypto)}</p><p class='small muted'>Windows: klucz jest chroniony przez DPAPI bieżącego konta Windows. Serwer Linux/macOS: ustaw zmienną środowiskową RK_BACKUP_KEY. Klucz nie jest zapisywany jawnym tekstem w bazie.</p><form method='post' action='/security/key'><label>Nowy klucz administracyjny / hasło</label><input type='password' name='secret' minlength='12' required autocomplete='new-password'><label>Powtórz</label><input type='password' name='secret2' minlength='12' required><button class='btn primary'>Ustaw klucz</button></form></div><div class='card span6'><h2>Zaszyfrowany backup teraz</h2><p>Tworzy zaszyfrowaną kopię bazy SQLite do pobrania. Odszyfrowanie wymaga klucza.</p><form method='post' action='/backup/encrypted'><button class='btn primary'>Pobierz zaszyfrowany backup</button></form><hr><h2>OCR i indeks dokumentów</h2><p><b>Tesseract:</b> {esc(ocr_state)}<br><b>Renderowanie PDF (PyMuPDF):</b> {esc(pymu)}<br><b>Kolejka OCR:</b> {ocr_queue}</p><p class='small muted'>RK KANCELARIA może zainstalować silnik Tesseract oraz modele polski + angielski. Instalator korzysta z Windows Package Manager i zapisuje modele językowe w katalogu danych programu.</p><form method='post' action='/security/ocr/install' style='margin-bottom:8px'><button class='btn primary'>Zainstaluj / napraw silnik OCR</button></form><form method='post' action='/admin/reindex-documents'><input type='hidden' name='force_all' value='1'><button class='btn'>Przebuduj indeks + OCR</button></form></div></div>"""
+        status='Skonfigurowany' if configured else 'Brak dostępnego klucza – automatyczne kopie wstrzymane'
+        body=f"""<div class='topbar'><div><h1>Bezpieczeństwo</h1><div class='sub'>Klucz szyfrowania backupów i stan ochrony danych.</div></div></div>{msg}<div class='grid'><div class='card span6 security-card'><h2>Szyfrowanie backupów</h2><p><b>Status klucza:</b> {status}<br><b>Biblioteka cryptography:</b> {esc(crypto)}</p><p class='small muted'>Windows: klucz jest chroniony przez DPAPI bieżącego konta Windows. Serwer Linux/macOS: ustaw zmienną środowiskową RK_BACKUP_KEY. Klucz nie jest zapisywany jawnym tekstem w bazie. Automatyczne kopie wymagają klucza; program nie tworzy ich w postaci jawnej. Zachowaj hasła do starszych kopii w bezpiecznym miejscu.</p><form method='post' action='/security/key'><label>Nowy klucz administracyjny / hasło</label><input type='password' name='secret' minlength='12' required autocomplete='new-password'><label>Powtórz</label><input type='password' name='secret2' minlength='12' required><button class='btn primary'>Ustaw klucz</button></form></div><div class='card span6'><h2>Zaszyfrowany backup teraz</h2><p>Tworzy zaszyfrowaną kopię bazy SQLite do pobrania. Odszyfrowanie wymaga klucza.</p><form method='post' action='/backup/encrypted'><button class='btn primary'>Pobierz zaszyfrowany backup</button></form><hr><h2>OCR i indeks dokumentów</h2><p><b>Tesseract:</b> {esc(ocr_state)}<br><b>Renderowanie PDF (PyMuPDF):</b> {esc(pymu)}<br><b>Kolejka OCR:</b> {ocr_queue}</p><p class='small muted'>RK KANCELARIA może zainstalować silnik Tesseract oraz modele polski + angielski. Instalator korzysta z Windows Package Manager i zapisuje modele językowe w katalogu danych programu.</p><form method='post' action='/security/ocr/install' style='margin-bottom:8px'><button class='btn primary'>Zainstaluj / napraw silnik OCR</button></form><form method='post' action='/admin/reindex-documents'><input type='hidden' name='force_all' value='1'><button class='btn'>Przebuduj indeks + OCR</button></form></div></div>"""
         self.send_html(layout('Bezpieczeństwo',body,'security'))
 
     def security_key_update(self,f):
@@ -3345,7 +3465,7 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
         captured=False; previous_sidecar=None
         try:
             if os.name=='nt' and not os.getenv('RK_BACKUP_KEY','').strip():
-                previous_sidecar=BACKUP_KEY_FILE.read_bytes() if BACKUP_KEY_FILE.is_file() else None
+                previous_sidecar=_dpapi_file_bytes(BACKUP_KEY_FILE,missing=True) or None
                 captured=True
             with db() as con:
                 ok=save_backup_secret(con,s1)
@@ -3358,8 +3478,10 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
                 if captured:
                     with db() as con:
                         if settings_get(con,'backup_key_dpapi',''): backup_secret(con)
-                        elif previous_sidecar is not None: atomic_write_bytes(BACKUP_KEY_FILE,previous_sidecar)
-                        else: BACKUP_KEY_FILE.unlink(missing_ok=True)
+                        elif previous_sidecar is not None: _write_dpapi_file(BACKUP_KEY_FILE,previous_sidecar)
+                        else:
+                            _archive_dpapi_key(_dpapi_file_bytes(BACKUP_KEY_FILE,missing=True))
+                            BACKUP_KEY_FILE.unlink(missing_ok=True)
             except Exception as repair_error:
                 report_failure('backup.key_reconcile',repair_error)
             return self.security_page('Nie potwierdzono zapisu klucza. Zachowaj poprzednie i nowe hasło; sprawdź kopię odzyskiwania.')
@@ -3425,11 +3547,11 @@ def _run_main():
     except KeyboardInterrupt: pass
     finally:
         server.server_close()
-        stop_worker()
-        try:
-            create_shutdown_backup()
-            ensure_full_daily_backup(refresh=True)
-        except Exception as exc: log_event(f'Backup przy zamykaniu main: {exc}','ERROR')
+        if not stop_worker(15):raise RuntimeError('Nie zatrzymano kolejki OCR; nie wykonano kopii przy zamknięciu.')
+        result=create_shutdown_backup();full=ensure_full_daily_backup(refresh=True)
+        if not backup_ok(result) or full[0]!='OK':
+            report_failure('main.shutdown_backup',RuntimeError())
+            print('UWAGA: nie potwierdzono kopii przy zamknięciu. Sprawdź klucz i dziennik.')
         print("\nZamknięto RK KANCELARIA.")
 
 def main():
@@ -3438,7 +3560,8 @@ def main():
     try:
         return _run_main()
     finally:
-        stop_worker()
-        rk_sync.release_app_lock(DATA_DIR)
+        if stop_worker(15) and not _HTTP_DRAIN_FAILED:
+            rk_sync.release_app_lock(DATA_DIR)
+        else:report_failure("main.retain_lease",RuntimeError())
 
 if __name__ == '__main__': main()

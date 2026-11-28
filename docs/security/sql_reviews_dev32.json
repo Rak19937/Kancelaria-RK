@@ -36,13 +36,13 @@
       ]
     },
     "app.py": {
-      "source_sha256": "26b26392a99864e2e48f602eabebcaa0c74ade30a52ae42fd00e36650ea097b2",
+      "source_sha256": "d35fac2cfb9710372af09eb135d99505548af2471bb39b6aaaacffdba97aa079",
       "sites": [
         {
-          "line": 235,
+          "line": 239,
           "column": 37,
-          "sql_start": 235,
-          "sql_end": 235,
+          "sql_start": 239,
+          "sql_end": 239,
           "fingerprint": "204ec525e70261357e824a3fd313b7f69edf5ac031c9c98eedee90f29489f0a9",
           "legacy_ids": [
             25
@@ -50,10 +50,10 @@
           "reason": "Nazwy tabel z literalnego słownika wag albo krotki core_tables; metadane służą wyłącznie do sprawdzenia istnienia."
         },
         {
-          "line": 267,
+          "line": 271,
           "column": 51,
-          "sql_start": 267,
-          "sql_end": 267,
+          "sql_start": 271,
+          "sql_end": 271,
           "fingerprint": "204ec525e70261357e824a3fd313b7f69edf5ac031c9c98eedee90f29489f0a9",
           "legacy_ids": [
             26
@@ -61,10 +61,10 @@
           "reason": "Nazwy tabel z literalnego słownika wag albo krotki core_tables; metadane służą wyłącznie do sprawdzenia istnienia."
         },
         {
-          "line": 286,
+          "line": 290,
           "column": 42,
-          "sql_start": 286,
-          "sql_end": 286,
+          "sql_start": 290,
+          "sql_end": 290,
           "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
           "reason": "Akceptacja w zakresie SQL: Tabela pochodzi z literalnej krotki candidates; metadane tylko potwierdzają istnienie.",
           "legacy_ids": [],
@@ -72,10 +72,10 @@
           "category": "Identyfikatory/PRAGMA"
         },
         {
-          "line": 288,
+          "line": 292,
           "column": 30,
-          "sql_start": 288,
-          "sql_end": 288,
+          "sql_start": 292,
+          "sql_end": 292,
           "fingerprint": "a644a4c73fa6517ec8338f642a3026cf51d10cabadb3832c0b0c8679d9c79ed3",
           "legacy_ids": [
             27
@@ -83,10 +83,10 @@
           "reason": "Tabela i kolumna pochodzą ze stałej krotki par candidates; sprawdzane istnienie kolumny."
         },
         {
-          "line": 1950,
+          "line": 2065,
           "column": 8,
-          "sql_start": 1950,
-          "sql_end": 1950,
+          "sql_start": 2065,
+          "sql_end": 2065,
           "fingerprint": "93ddfa5fe0ee918c7e065579bdd21e728a580a49e635c1464ffbb2eea0c5ed30",
           "legacy_ids": [
             28
@@ -94,10 +94,10 @@
           "reason": "Tabela z zamkniętego słownika TRASH_TABLES; ID parametryzowane."
         },
         {
-          "line": 1967,
+          "line": 2082,
           "column": 4,
-          "sql_start": 1967,
-          "sql_end": 1967,
+          "sql_start": 2082,
+          "sql_end": 2082,
           "fingerprint": "9a2eef39deb18d0744f1ccd10391cdc5a212c642e12856075f01fdca8fab65d1",
           "legacy_ids": [
             29
@@ -105,10 +105,10 @@
           "reason": "Tabela z zamkniętego słownika TRASH_TABLES; ID parametryzowane."
         },
         {
-          "line": 1979,
+          "line": 2094,
           "column": 29,
-          "sql_start": 1979,
-          "sql_end": 1979,
+          "sql_start": 2094,
+          "sql_end": 2094,
           "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
           "reason": "Akceptacja w zakresie SQL: Tabela pochodzi z TRASH_TABLES, nie bezpośrednio z payload_json.",
           "legacy_ids": [],
@@ -116,10 +116,10 @@
           "category": "Identyfikatory/PRAGMA"
         },
         {
-          "line": 1982,
+          "line": 2097,
           "column": 24,
-          "sql_start": 1982,
-          "sql_end": 1982,
+          "sql_start": 2097,
+          "sql_end": 2097,
           "fingerprint": "c1e9683e00f394c93e140601defe5cabe2c9ea055889b5e5b308b9a009272b52",
           "legacy_ids": [
             30
@@ -127,10 +127,10 @@
           "reason": "Tabela z zamkniętego słownika TRASH_TABLES; ID parametryzowane."
         },
         {
-          "line": 1999,
+          "line": 2114,
           "column": 12,
-          "sql_start": 1999,
-          "sql_end": 1999,
+          "sql_start": 2114,
+          "sql_end": 2114,
           "fingerprint": "81ac64740ac94d6ea56c7284d58d71772696fc361d7fb14946c94ba8a4dbea85",
           "reason": "Akceptacja w zakresie SQL: Stała krotka version_cols; wartości dokumentu przekazywane w parametrach.",
           "legacy_ids": [],
@@ -138,10 +138,10 @@
           "category": "Parametry/kolumny"
         },
         {
-          "line": 2582,
+          "line": 2700,
           "column": 22,
-          "sql_start": 2582,
-          "sql_end": 2582,
+          "sql_start": 2700,
+          "sql_end": 2700,
           "fingerprint": "9f8cf5bdd0e30591b71104048e35b0e03e8226b304048420ef2cc6085109ed80",
           "legacy_ids": [
             33
@@ -149,10 +149,10 @@
           "reason": "Nazwy tabel i kolumn pochodzą ze stałej listy mapping; ID konwertowane na int i parametryzowane."
         },
         {
-          "line": 3272,
+          "line": 3390,
           "column": 31,
-          "sql_start": 3272,
-          "sql_end": 3272,
+          "sql_start": 3390,
+          "sql_end": 3390,
           "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
           "reason": "Akceptacja w zakresie SQL: Filtry audytu: stałe klauzule SQL; wyszukiwanie LIKE i ID w params.",
           "legacy_ids": [],
@@ -162,13 +162,13 @@
       ]
     },
     "http_backups.py": {
-      "source_sha256": "c4b53841d0488884230528ad9ae4b0e3a4ee95995978c14c42b1b018bc9bb160",
+      "source_sha256": "628144170d453091b55bc52b7f2b6b1a8e0ad405b72a6d8ce0343068cb91c08d",
       "sites": [
         {
-          "line": 155,
+          "line": 159,
           "column": 34,
-          "sql_start": 155,
-          "sql_end": 155,
+          "sql_start": 159,
+          "sql_end": 159,
           "fingerprint": "bb16aae12f42b0f5ddae757747ebd0d54f7f827c1c1357bd9275361b6613475a",
           "legacy_ids": [
             37
@@ -401,13 +401,13 @@
       ]
     },
     "rk_core/snapshot_consistency.py": {
-      "source_sha256": "50832eaa527cce4190535be849a63875c99952a8b5299e715ec0dea1fde977cb",
+      "source_sha256": "cb8b902f3c20813ed72848c725710a847fc38788f7e60f9fe7ea09791f1495fb",
       "sites": [
         {
-          "line": 21,
+          "line": 23,
           "column": 26,
-          "sql_start": 21,
-          "sql_end": 21,
+          "sql_start": 23,
+          "sql_end": 23,
           "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
           "reason": "Akceptacja w zakresie SQL: Wewnętrzny helper _columns, wywołania z nazwami tabel zdefiniowanymi w kodzie.",
           "legacy_ids": [],
@@ -415,10 +415,10 @@
           "category": "Identyfikatory/PRAGMA"
         },
         {
-          "line": 30,
+          "line": 32,
           "column": 19,
-          "sql_start": 30,
-          "sql_end": 30,
+          "sql_start": 32,
+          "sql_end": 32,
           "fingerprint": "1ca34d110e69d54ca432527f53988998c4fc8236592b33fa10ac7572cd9a610f",
           "legacy_ids": [
             53,
@@ -429,10 +429,10 @@
           "reason": "Stały szablon SQL: hash zastępowany wyłącznie przez literal file_hash albo pusty literał SQL; nazwy tabel stałe."
         },
         {
-          "line": 81,
+          "line": 87,
           "column": 19,
-          "sql_start": 81,
-          "sql_end": 81,
+          "sql_start": 87,
+          "sql_end": 87,
           "fingerprint": "57387e4615d40b1c46fb7f7305370a2f002986250572e4b1541524894b385825",
           "legacy_ids": [
             57
@@ -572,13 +572,13 @@
       ]
     },
     "rk_domains/http_backups.py": {
-      "source_sha256": "c4b53841d0488884230528ad9ae4b0e3a4ee95995978c14c42b1b018bc9bb160",
+      "source_sha256": "628144170d453091b55bc52b7f2b6b1a8e0ad405b72a6d8ce0343068cb91c08d",
       "sites": [
         {
-          "line": 155,
+          "line": 159,
           "column": 34,
-          "sql_start": 155,
-          "sql_end": 155,
+          "sql_start": 159,
+          "sql_end": 159,
           "fingerprint": "bb16aae12f42b0f5ddae757747ebd0d54f7f827c1c1357bd9275361b6613475a",
           "legacy_ids": [
             73
@@ -746,13 +746,13 @@
       ]
     },
     "rk_domains/ocr/worker.py": {
-      "source_sha256": "d4db32a5893bf307d270b19d2a5b5a1d9ac919ceb6fdf38641f1d6435a023809",
+      "source_sha256": "66a058cf7e3d476c2405dbddc7f74cc2305643d73bd019d73a734f12339d2b29",
       "sites": [
         {
-          "line": 46,
+          "line": 47,
           "column": 12,
-          "sql_start": 46,
-          "sql_end": 47,
+          "sql_start": 47,
+          "sql_end": 48,
           "fingerprint": "41659490092234dd0c3d14fca719025d82a426012c4f38087a372f1aa1e25057",
           "legacy_ids": [
             147,
@@ -790,7 +790,7 @@
       ]
     },
     "rk_sync.py": {
-      "source_sha256": "31e83170082f593945b638a3a5f501e5192a6cd3203ca54c4f0768e431b96cac",
+      "source_sha256": "3f68d59a8ecd56a9d25cb298bbbd1c4c7c31a5118e634039db8e4d174dedb646",
       "sites": [
         {
           "line": 269,
@@ -953,7 +953,7 @@
       ]
     },
     "TEST_REFACTOR_CORE.py": {
-      "source_sha256": "93620629f9a8be4b640d79a873b67a94a1589ef48a94362dbb3b912e52e901f8",
+      "source_sha256": "4f3b7637ab25b9a1a6c61eec7094ad6b17c6130132d579f6926d5049f1d29757",
       "sites": [
         {
           "line": 40,
@@ -3193,7 +3193,7 @@
   "hf1_base_commit": "7250c5aea46053bb8e867b71558a76dfef2d6752",
   "dependency_policy": "Whole source inventory; change/add/remove reopens all approvals, no automatic renewal.",
   "dependency_inventory": {
-    ".github/workflows/aktualizacja-dev5.yml": "3eea89a898769ba3efae65ddeaa4172d0124aa51eb50292b54d9ad35b97f4eff",
+    ".github/workflows/aktualizacja-dev5.yml": "2888e2afb96c821554c25054fee9f5efdbd8082b866b1973b7a55e44164059bf",
     ".github/workflows/main.yml": "f5a20cd6e22748a5fee1b3bad10bede4b5f3486e2c16fd127819365b49b279e1",
     "AKTUALIZUJ_KOD.py": "4f71ff2e98d94166e27290b8f959a0a75fe2d98b01e2f115d67403dc1b0c19f9",
     "AUDYT_I_TESTY_RK_040_DEV2.py": "0f76412ca13aaf51709dbf123d87dfd7060a146ebe2f557b35081747400c7cd0",
@@ -3213,7 +3213,7 @@
     "RK KANCELARIA DESKTOP.vbs": "78714cf53d58607755340a554840446e76eb73674ec3f376835be3d8b5dcc52b",
     "RK KANCELARIA.bat": "96ae36156eae07454168f73f418a0b6b8fdc96fbab820e3f501231a3dc780776",
     "RK_AKTUALIZACJA_ZBIORCZA.py": "0a923ee80811fe314d9dc7d66f353bd7fac855d2c334390618de34fb103b6401",
-    "RK_DEV5_AUDYT_REPO.py": "221413d2e70f854618af63edf84452554d87c577df02a77bc34c2c9d0818b3ba",
+    "RK_DEV5_AUDYT_REPO.py": "a6825850fc95275f2043b0568da32c7423d389c43eee72c430f8e1148432f84e",
     "RK_KANCELARIA_DESKTOP.pyw": "960cf064a5a9f3180102ff48b2ab07fbc7c6050564f0a5944a50fbdccc37580a",
     "RK_KANCELARIA_PORTABLE.spec": "df4cad29e058086bb8d229507867061b7211d7cd995808503e79e2150280f73a",
     "RK_STABILIZACJA.py": "0d74287176c9eabc98e3cc29f0e7c265a2bace43e26915d4335b129b0a5a81a6",
@@ -3244,6 +3244,8 @@
     "TEST_DEV32_SQL.py": "495556e8fe2141a42df9faf10cfe648d8fbea7e57c2aef8e37c0b8638be4917e",
     "TEST_DEV33_AUTOSAVE.cjs": "bf20e533b6870fe6792ac5babb0add4c328e8304c1de979fc607a39f23d101e2",
     "TEST_DEV33_REPAIRS.py": "b6b815e62d5cc984f158169b655ec3afe7dbf4aaf71fd27dd7d3a1bf8c174a07",
+    "TEST_DEV35_AUTOSAVE.cjs": "e9725ff268fd0b8d853fa7ff73ceaab085da57e9d3133335fdc1c6002d78aac3",
+    "TEST_DEV35_FINAL.py": "20959b20bd32a40d92d6b95860382e89085013f60c0c17abf86dfa643488a466",
     "TEST_DOCUMENT_HUB.py": "7e1407be02104713c80ef40b1712680ec511976516cbff2c8d76023db39c5c7d",
     "TEST_INBOX_FIX_0310.py": "6f10aad81de0a14fa7c8a1ebb8e99e5e01b9073e0ccaa23f128fce1f11c7d771",
     "TEST_INBOX_REVIEW.py": "0678d32fa0a3ac4d7115918a50b7ee432fccf5638656edcee8d99b6e1892f51e",
@@ -3259,7 +3261,7 @@
     "TEST_NAWIGACJA.py": "acab730212138730330d8138b675d5ff75134653afa3be24a9deac99e6a388b7",
     "TEST_PATCH_RK_040_DEV2_ALL.py": "384b85090051f2a605ca84665bea1d1e5a7ac5766fb54d08d68628964eb4ea9d",
     "TEST_PATCH_UX_039.py": "7db80bcd7456aab1a279ac0991a7daf923cd37ab6a62a179235e6c6a453e926f",
-    "TEST_REFACTOR_CORE.py": "93620629f9a8be4b640d79a873b67a94a1589ef48a94362dbb3b912e52e901f8",
+    "TEST_REFACTOR_CORE.py": "4f3b7637ab25b9a1a6c61eec7094ad6b17c6130132d579f6926d5049f1d29757",
     "TEST_REFACTOR_HTTP.py": "c7d266d05a34ff3c890cbd7844ed457d8a0101102542f135f623aa0e8b41e593",
     "TEST_REFACTOR_RUNTIME.py": "133bd954cdfe83272e03ae6628d5b4fdbd4abd01efe46e1bb1577c1c5958b8b2",
     "TEST_RK_DEV3.py": "cb1a904a04260ef31fd271457183188ecb70160a1c71ff0b4a3154c1113df5dd",
@@ -3301,17 +3303,17 @@
     "__init__.py": "77fc4c0fb2fee92dcce32ad2b90e229e98197495049c7db768f09edeeef7851d",
     "_rk_ux_patch_support.py": "dd971b491c040e42225ab0f5db90694ede0a1279b09976329c54cdaa13873feb",
     "aktualizacja-dev5.yml": "642671ee420b19207c5b301e63ad3aa0add33b8ccd423a24777e2cfeae554bf1",
-    "app.py": "26b26392a99864e2e48f602eabebcaa0c74ade30a52ae42fd00e36650ea097b2",
-    "assets/rk_app.js": "250347a63281208147215009c6a7a865df9222f6dece593da90edc5f30b8b11b",
+    "app.py": "d35fac2cfb9710372af09eb135d99505548af2471bb39b6aaaacffdba97aa079",
+    "assets/rk_app.js": "fb2e779ccae6f6d2b1b8fc69e9953e6a5b3e8de8b8dfdea16c5924fcfa73ca68",
     "assets/rk_csrf.js": "0b3f3435237c880de0875202b79015c5c2dd20e676894568ed033bc457e1546f",
     "assets/rk_dev3_nav.js": "85c11dafdd573b724100e886b787312f39cd0e57ec17321569645efc05494212",
     "assets/rk_ux.js": "0f17741dee52dd60cb899a8edb84d60887518dfdd5ea2eed7c3eb2c229ede883",
     "assets/rk_ux6.js": "faf5b8d1f25be4b0f4f43d6a994008b16eb6efe227ac059eb8e8a978f1b71ad1",
     "assets/service-worker.js": "353f463841e87d041a1adec3da0b948ee42cd525a55e559f255f318cde6e9fe6",
     "data_guard.py": "95645049b5a70b716fecebb20fa1c4bf5baa5fac05bd273e4d023cc56ad235ad",
-    "desktop.py": "f063394ca28885f9606f34c8d7107a855c81b7b64980aae84b906240d53fdeea",
-    "http_backups.py": "c4b53841d0488884230528ad9ae4b0e3a4ee95995978c14c42b1b018bc9bb160",
-    "install_desktop.py": "55c7b8f635d30723a75cf64b4753512d6bde47a4432bd812bd42e1f4cde12c5d",
+    "desktop.py": "bdeb60089d4a9b83384d1b336ceb206e3da631f0c00f2e85b8d3198830a9a7ad",
+    "http_backups.py": "628144170d453091b55bc52b7f2b6b1a8e0ad405b72a6d8ce0343068cb91c08d",
+    "install_desktop.py": "f2203b7e6f8ed92097908936c9a9f8ebc0f90b4085ac0e975fd8cad6891e996e",
     "main.yml": "f5a20cd6e22748a5fee1b3bad10bede4b5f3486e2c16fd127819365b49b279e1",
     "migrate_data.py": "346b6ad593c220f146eb20159119bce41204f91758fa85d62be4a906dc1f44d9",
     "ocr_setup.py": "52147b4dd7d37487405840512cf5feea2733fdae6c933dbac53d80c40e6f66c3",
@@ -3324,6 +3326,7 @@
     "rk_cloud.py": "fef079fc9f12708fedd15405a0cdc4db6d31979bcae7affcf77f2f77e1b00ea6",
     "rk_cloud_server.py": "2cb961f27ea0931a12ffcc44d767db1a7f2e17559d16d1112fbd28d9d01edf1c",
     "rk_core/__init__.py": "8d360b64c261b74bd25ce7e1887d4efe1d128dbc45b96ac5e603f635a5ce8bd4",
+    "rk_core/backup_policy.py": "80d67d15ae12e02f75c8b033d53c8db8f53d8def9c5e1e42d4536db362200e61",
     "rk_core/cloud_security.py": "6727269a302ccb7550e6893d19e81d0145d19f55141b9dfc9dce14c5ff3cfd32",
     "rk_core/data_guard.py": "95645049b5a70b716fecebb20fa1c4bf5baa5fac05bd273e4d023cc56ad235ad",
     "rk_core/data_lease.py": "73ce04bf8d9c51f92f1cdc810ee3c5390fc150220aa5d04a8bce94c0507f5891",
@@ -3336,7 +3339,8 @@
     "rk_core/files.py": "09742ea99edc238a427ffa482a47ca33c1bb7b36ebdb5e3a21e90a14d47f16fe",
     "rk_core/helpers.py": "65d323766461b4213311a2c00709078ad8dba28fac56a2b913d853d528f7ec09",
     "rk_core/http.py": "0ce8ad9e26aeb3040e469ac0569e8ed10e52c94dcce64d4c2cc7dae330bb1375",
-    "rk_core/memory_backup.py": "0cb98d29f2e16cd45f441dbba9567b9f70414abc3bdaf245ddc5a5b88f0c2ad8",
+    "rk_core/http_lifecycle.py": "b3e63d122bb948cc4f8fe1953986f7f91ba22357f22c5b9afda5fe14a06c203b",
+    "rk_core/memory_backup.py": "405010a52146b103489fcce454ee9190a0a6acedcabd5ecaaebde083edcc8cac",
     "rk_core/recovery23.py": "915b1474a6ff5330548a7c8ebd0cfbdc79e250c78ee1292f1a7d3c426e8dfd28",
     "rk_core/request_security.py": "062ca585e5ab887caf6547a4734b6975fceeaa5b161af41d820ab5443cf97f30",
     "rk_core/runtime.py": "6311dea3f47afc2cb8ca2f9614a8d2df69d5c17ef6773362e114e03e5b7a97d9",
@@ -3346,7 +3350,7 @@
     "rk_core/schema_profiles.py": "931c0233b8164094c33aeaa4971ce72de575f3d5623eda11fb6b2cea39871821",
     "rk_core/schema_version.py": "29f7d64d7b520ed74e445c80e7ebe784baac79c24da7688cb7e3bd9b209c9673",
     "rk_core/selftest_diagnostics.py": "d233141784406f65c31cbbf89cb1eadddc9d0788f73d17782471ded3371c6666",
-    "rk_core/snapshot_consistency.py": "50832eaa527cce4190535be849a63875c99952a8b5299e715ec0dea1fde977cb",
+    "rk_core/snapshot_consistency.py": "cb8b902f3c20813ed72848c725710a847fc38788f7e60f9fe7ea09791f1495fb",
     "rk_core/sql_identifiers.py": "2f7dbbe2fbed8ae60ef9a72658b5137a2ad1fb148d66e1003be2c5a101b6bbe9",
     "rk_core/sync_atomic.py": "96f8d7e35ae3d64e9777e1924f202dce5ff8cd851e59262e806b082cb0bdd32f",
     "rk_correspondence.py": "1c8444000e52affdda978126ba2f5857f34d5f828818d14213d89605fba7bbcb",
@@ -3372,7 +3376,7 @@
     "rk_domains/documents/format_support.py": "210d411021d6837b95ae9139bb6b3c62d71d867d01f7d470223d2dd008979771",
     "rk_domains/documents/ocr.py": "cf6f8109051d2a3e7659db20cb1f9bab4d3293ff18e5973639c7d07b3c7134ce",
     "rk_domains/documents/repository.py": "8d4711ba3bbebc7c97af7453b8f02e39555525395ece83698547bbd0a4ea1a91",
-    "rk_domains/http_backups.py": "c4b53841d0488884230528ad9ae4b0e3a4ee95995978c14c42b1b018bc9bb160",
+    "rk_domains/http_backups.py": "628144170d453091b55bc52b7f2b6b1a8e0ad405b72a6d8ce0343068cb91c08d",
     "rk_domains/http_calendar.py": "540f9a218b5898e4d8e78b011bb5237c92852ae25c498e7a4c1a956c9b513e77",
     "rk_domains/http_cases.py": "e57dcf905f07b4f891bdc499817ce4d0c6d862d0dacb275e780f3d36a9a3bc19",
     "rk_domains/http_documents.py": "021190a2327e8f910b66da929bacf8d91b3cd7a0be13653f78a377fa285e7ace",
@@ -3388,21 +3392,21 @@
     "rk_domains/inbox/service.py": "7545a74e79e823bcc4f9b9252a816eda8e4b574683f7ccbdfb10ceebb93fa3d2",
     "rk_domains/inbox/worker.py": "f1b768b3ece573cdc91d734e75643daacf7df63603821b14aaaf361357edd8c3",
     "rk_domains/ocr/__init__.py": "ceccd45e386b60e74054488a9d9fdd05313f5b3d3c84b8b9beca8842978f8630",
-    "rk_domains/ocr/worker.py": "d4db32a5893bf307d270b19d2a5b5a1d9ac919ceb6fdf38641f1d6435a023809",
+    "rk_domains/ocr/worker.py": "66a058cf7e3d476c2405dbddc7f74cc2305643d73bd019d73a734f12339d2b29",
     "rk_domains/tasks/__init__.py": "8d360b64c261b74bd25ce7e1887d4efe1d128dbc45b96ac5e603f635a5ce8bd4",
     "rk_domains/tasks/assignments.py": "524bb2439522b137add938c9618f9054f16b27429a232ad2313df9a1a5dc5079",
     "rk_domains/terms/__init__.py": "8d360b64c261b74bd25ce7e1887d4efe1d128dbc45b96ac5e603f635a5ce8bd4",
     "rk_domains/terms/validation.py": "ab232ea2febb767a0f71866e3f7139e9b56d9d08b9a6bc3fe0e418904564bfde",
-    "rk_inbox.py": "d9daa30827e0aa25ec0981ca30550e6c91ebc23110e321dcb165cbc875fb4dfc",
+    "rk_inbox.py": "d02e9dc2b3dd81b3f974837b894e994627a7390f41f8fbeda86ebaf1d66212f5",
     "rk_navigation.py": "1ef076a452f4736850beeeef15c2d4dbc5919736e91bddb39f29933e40192c9e",
-    "rk_other_audit.py": "4fbd8bc778d6bb71027ff85746588adc8d3a39dc0ed24e190a3f8ede8dbb3e8b",
+    "rk_other_audit.py": "f0344b0762c3f623ebaddeec461e0d853a645b9b19831c82ed7d02402b5e890f",
     "rk_paths.py": "7e681ca387d88e7094c8555849874cc4c234f1ed5893dca837dc673a8e8a042f",
     "rk_record_navigation.py": "6f3086b99d2904d3e905ad069baf59b1a417138fd679422d81cf20ba787da2ef",
     "rk_routes.py": "493fa391af117b7a578422b04b55e62dc1d26175f7d0581b447a0e2ed7449fd1",
     "rk_search_data.py": "76678124d51b3ebb08ea074a4a1a6c408890afa0679db811bf027179efa979ff",
-    "rk_smart.py": "e75939e50e078c82c57e295d01765ef89e02725d931aef2e845ed9cddadbb1fe",
+    "rk_smart.py": "f5973ee0651ff7d0e41e90df0b291eb862d87cfe819aeb21bfd7324f4a8ada1e",
     "rk_sql_audit.py": "dabd7ddd8ebed20bd78ba2f5ed738c09691a1bde3fe9c1ab7d96bec3bf933cf1",
-    "rk_sync.py": "31e83170082f593945b638a3a5f501e5192a6cd3203ca54c4f0768e431b96cac",
+    "rk_sync.py": "3f68d59a8ecd56a9d25cb298bbbd1c4c7c31a5118e634039db8e4d174dedb646",
     "rk_unified_preview.py": "0bfbcbce40dbe1616aad7837a692a44e1ce6ffa1ffc0c4102b24747405b659c5",
     "rk_ux.py": "ceb7757295b2e32da40bfe40eb952a6edaebfd7c7b9ac0101d735cd983480952",
     "rk_ux6.py": "d5ab7c082c6ac339dde1c12df5bf2a74e4da87e23a18b618b9ab22558364d518",
@@ -3413,7 +3417,7 @@
     "start_server_windows.bat": "08f3b06f8fcea0e624e20591500b2b8b26125d6f4adc280ab86560560082470c",
     "start_windows.bat": "96ae36156eae07454168f73f418a0b6b8fdc96fbab820e3f501231a3dc780776",
     "tests_fixtures/rk_schema_332.sql": "0494ca59bef5e832d6bb9c1d3a8daa6a042d332483782707c5a920493e25f8ba",
-    "utworz_skrot.py": "60f33e3ed1ca4fd87257c945f7352426341e4b4b39fb80b2995dccd62d74f00a"
+    "utworz_skrot.py": "0f17644521346ff5e59e69a6f4cb99b5e4e23043272bebdac93cd31fe5ec153f"
   },
   "hf1_findings": [
     {
@@ -5390,5 +5394,783 @@
       "rk_domains/http_cases.py",
       "CasesHTTPMixin.case_strategy_update"
     ]
-  ]
+  ],
+  "dev35_base_commit": "896e74e52686165822b4f61fb961788b04f10b75",
+  "dev35_sql_revalidation": [
+    {
+      "file": "TEST_DEV22_RECOVERY.py",
+      "scope": "child",
+      "old_line": 156,
+      "new_line": 156,
+      "fingerprint": "a47c1de3151c381cae9b6c51bcb0b6afe77de15af09f5239a887bb5a5ef88590",
+      "scope_changed": false
+    },
+    {
+      "file": "TEST_REFACTOR_HTTP.py",
+      "scope": "run_real_ocr",
+      "old_line": 50,
+      "new_line": 50,
+      "fingerprint": "3ee5e84a2bc4631909aa415517cbef159fc3dcbb733523246ab27338adaf3519",
+      "scope_changed": false
+    },
+    {
+      "file": "app.py",
+      "scope": "_db_score",
+      "old_line": 235,
+      "new_line": 239,
+      "fingerprint": "204ec525e70261357e824a3fd313b7f69edf5ac031c9c98eedee90f29489f0a9",
+      "scope_changed": false
+    },
+    {
+      "file": "app.py",
+      "scope": "_database_summary",
+      "old_line": 267,
+      "new_line": 271,
+      "fingerprint": "204ec525e70261357e824a3fd313b7f69edf5ac031c9c98eedee90f29489f0a9",
+      "scope_changed": false
+    },
+    {
+      "file": "app.py",
+      "scope": "_database_summary",
+      "old_line": 286,
+      "new_line": 290,
+      "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+      "scope_changed": false
+    },
+    {
+      "file": "app.py",
+      "scope": "_database_summary",
+      "old_line": 288,
+      "new_line": 292,
+      "fingerprint": "a644a4c73fa6517ec8338f642a3026cf51d10cabadb3832c0b0c8679d9c79ed3",
+      "scope_changed": false
+    },
+    {
+      "file": "app.py",
+      "scope": "move_to_trash",
+      "old_line": 1950,
+      "new_line": 2065,
+      "fingerprint": "93ddfa5fe0ee918c7e065579bdd21e728a580a49e635c1464ffbb2eea0c5ed30",
+      "scope_changed": false
+    },
+    {
+      "file": "app.py",
+      "scope": "move_to_trash",
+      "old_line": 1967,
+      "new_line": 2082,
+      "fingerprint": "9a2eef39deb18d0744f1ccd10391cdc5a212c642e12856075f01fdca8fab65d1",
+      "scope_changed": false
+    },
+    {
+      "file": "app.py",
+      "scope": "restore_from_trash",
+      "old_line": 1979,
+      "new_line": 2094,
+      "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+      "scope_changed": false
+    },
+    {
+      "file": "app.py",
+      "scope": "restore_from_trash",
+      "old_line": 1982,
+      "new_line": 2097,
+      "fingerprint": "c1e9683e00f394c93e140601defe5cabe2c9ea055889b5e5b308b9a009272b52",
+      "scope_changed": false
+    },
+    {
+      "file": "app.py",
+      "scope": "restore_from_trash",
+      "old_line": 1999,
+      "new_line": 2114,
+      "fingerprint": "81ac64740ac94d6ea56c7284d58d71772696fc361d7fb14946c94ba8a4dbea85",
+      "scope_changed": false
+    },
+    {
+      "file": "app.py",
+      "scope": "Handler.mutation_case_id",
+      "old_line": 2582,
+      "new_line": 2700,
+      "fingerprint": "9f8cf5bdd0e30591b71104048e35b0e03e8226b304048420ef2cc6085109ed80",
+      "scope_changed": false
+    },
+    {
+      "file": "app.py",
+      "scope": "Handler.immutable_audit_page",
+      "old_line": 3272,
+      "new_line": 3390,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "scope_changed": false
+    },
+    {
+      "file": "http_backups.py",
+      "scope": "BackupsHTTPMixin.recovery_test_restore",
+      "old_line": 155,
+      "new_line": 159,
+      "fingerprint": "bb16aae12f42b0f5ddae757747ebd0d54f7f827c1c1357bd9275361b6613475a",
+      "scope_changed": true
+    },
+    {
+      "file": "rk_case_categories.py",
+      "scope": "save_categories",
+      "old_line": 71,
+      "new_line": 71,
+      "fingerprint": "24887ebe95c95e69278832bc7c226f9441de5fc14ee401ac43bb94f0e2705d41",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_case_categories.py",
+      "scope": "category_map",
+      "old_line": 99,
+      "new_line": 99,
+      "fingerprint": "aaa1e3a0faa1d95cd5e240c67fbc93c3a0fa5b36eca0bf008136e8949fa08d36",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_caseflow.py",
+      "scope": "dependency_blocking_counts",
+      "old_line": 109,
+      "new_line": 109,
+      "fingerprint": "bffc1024b678f317aabb1eac87975b4b40c07007c1ed7c4e29ddbf8ce8e07a55",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_caseflow.py",
+      "scope": "CaseflowMixin.caseflow_documents",
+      "old_line": 252,
+      "new_line": 252,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_caseflow.py",
+      "scope": "CaseflowMixin.caseflow_evidence",
+      "old_line": 316,
+      "new_line": 316,
+      "fingerprint": "6ccb360443ce5a2d85ecab5d1b467cd6a006ca60092373b4f9f3938849dd2ed5",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_caseflow.py",
+      "scope": "CaseflowMixin.caseflow_dependencies_page",
+      "old_line": 415,
+      "new_line": 415,
+      "fingerprint": "b8078b74ee44e415405e5fe2c4b9cbfa318b3b3b37985a3df8975bb7a3d51494",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_caseflow.py",
+      "scope": "CaseflowMixin.caseflow_dependencies_page",
+      "old_line": 416,
+      "new_line": 416,
+      "fingerprint": "6a627941a2e664a6f075bc2c35a57ec45d576580edf48945c68dd81d8713b3b5",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/draft_integrity.py",
+      "scope": "migrate_hashes",
+      "old_line": 26,
+      "new_line": 26,
+      "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/draft_integrity.py",
+      "scope": "migrate_hashes",
+      "old_line": 28,
+      "new_line": 28,
+      "fingerprint": "8e40fffadd067298ba8411c90af53aa0af2975a539953de5faa2edfdada212f6",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/draft_integrity.py",
+      "scope": "migrate_hashes",
+      "old_line": 29,
+      "new_line": 29,
+      "fingerprint": "8fc62512b810df0ec952996dcd5dd0804cd0c1eae44ae8127f904bd6cd70ac88",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/draft_integrity.py",
+      "scope": "migrate_hashes",
+      "old_line": 30,
+      "new_line": 30,
+      "fingerprint": "a82e9d0fb3219073520f37414e20822b8a88e1e06193659696d06c52069f7d60",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/draft_integrity.py",
+      "scope": "migrate_hashes",
+      "old_line": 31,
+      "new_line": 31,
+      "fingerprint": "ae8268358c5c3df70fb9206f8b9795689ca46850d68a707d1503ef0ffb062f23",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/file_transactions.py",
+      "scope": "_referenced",
+      "old_line": 35,
+      "new_line": 35,
+      "fingerprint": "ac386dd532d5ee0027e26a4357aa6bdb5fe5636be0e164506cc29ed40aa5eeb2",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/schema.py",
+      "scope": "initialize_database.ensure_columns",
+      "old_line": 308,
+      "new_line": 308,
+      "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/schema.py",
+      "scope": "initialize_database.ensure_columns",
+      "old_line": 311,
+      "new_line": 311,
+      "fingerprint": "66192979ad709e94fb455b1348cf39a4c26a8cf67ba22b44f4e3dcbed0418d5e",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/schema.py",
+      "scope": "initialize_database",
+      "old_line": 430,
+      "new_line": 430,
+      "fingerprint": "8210ff3e9e0c71f03fd09722ccfdb8c63baed942a3cf19bfe8dcef6d3f2bf3a9",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/schema.py",
+      "scope": "initialize_database",
+      "old_line": 477,
+      "new_line": 477,
+      "fingerprint": "a74c034b11c1b22a4c8cd703017d0faefa100a8aefb38ea6d46c45c0e2d051a0",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/schema.py",
+      "scope": "initialize_database",
+      "old_line": 479,
+      "new_line": 479,
+      "fingerprint": "73fe5931e0c3cc62fab2cb67a4e9eaa9e74c0fcb8a84ba12a54eda0d3cf4a59d",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/snapshot_consistency.py",
+      "scope": "_columns",
+      "old_line": 21,
+      "new_line": 23,
+      "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/snapshot_consistency.py",
+      "scope": "expected_file_records.records",
+      "old_line": 30,
+      "new_line": 32,
+      "fingerprint": "1ca34d110e69d54ca432527f53988998c4fc8236592b33fa10ac7572cd9a610f",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/snapshot_consistency.py",
+      "scope": "verify_restorable_database",
+      "old_line": 81,
+      "new_line": 87,
+      "fingerprint": "57387e4615d40b1c46fb7f7305370a2f002986250572e4b1541524894b385825",
+      "scope_changed": true
+    },
+    {
+      "file": "rk_core/sync_atomic.py",
+      "scope": "logical_db_digest",
+      "old_line": 182,
+      "new_line": 182,
+      "fingerprint": "503ffebf475682e21d85b4ca2771ebb9dd034c4fd23b952ea2f42f4b4f061675",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/sync_atomic.py",
+      "scope": "logical_db_digest",
+      "old_line": 192,
+      "new_line": 192,
+      "fingerprint": "abc549980243c0fed6e45dbe9361d6d19ba45fe2cfae2497839619d7c82e77f1",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/sync_atomic.py",
+      "scope": "logical_db_digest",
+      "old_line": 194,
+      "new_line": 194,
+      "fingerprint": "d3466504416a189f500102502bb7950fa9b3447818e6e00e46f76c940108243d",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/sync_atomic.py",
+      "scope": "logical_db_digest",
+      "old_line": 196,
+      "new_line": 196,
+      "fingerprint": "baef8c0a8d7e8f2f52a7071bba885c4db55150d30025b04694256409064c4e9b",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_correspondence.py",
+      "scope": "CorrespondenceMixin.correspondence_page",
+      "old_line": 158,
+      "new_line": 158,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_correspondence.py",
+      "scope": "CorrespondenceMixin.correspondence_save",
+      "old_line": 367,
+      "new_line": 367,
+      "fingerprint": "fb8d97230aae041407144c8b3df8da24b12459c5bda1ffb00927d4df8d421ad0",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_correspondence.py",
+      "scope": "CorrespondenceMixin.correspondence_save",
+      "old_line": 375,
+      "new_line": 375,
+      "fingerprint": "10623be21d55e98bc9578b8880d39f5b843867ebbda1c2b36afd863d3d263d1f",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_dev7_stability.py",
+      "scope": "_blocked_case_references",
+      "old_line": 53,
+      "new_line": 53,
+      "fingerprint": "59b86cea47d4e25136b136735ce1a871451dc456660679a0a827b07347d2ee49",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_dev7_stability.py",
+      "scope": "_blocked_case_references",
+      "old_line": 57,
+      "new_line": 57,
+      "fingerprint": "701ee591f2fccee9276bdf4df010598771532c8b80d2cc71ffceff57369c556e",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/cases/repository.py",
+      "scope": "load_external_signature_map",
+      "old_line": 19,
+      "new_line": 19,
+      "fingerprint": "adb605027852630ebe2375e977c2db0d0af23ca8096c10cdaa611d72442ffee7",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_backups.py",
+      "scope": "BackupsHTTPMixin.recovery_test_restore",
+      "old_line": 155,
+      "new_line": 159,
+      "fingerprint": "bb16aae12f42b0f5ddae757747ebd0d54f7f827c1c1357bd9275361b6613475a",
+      "scope_changed": true
+    },
+    {
+      "file": "rk_domains/http_calendar.py",
+      "scope": "CalendarHTTPMixin.calendar_page",
+      "old_line": 101,
+      "new_line": 101,
+      "fingerprint": "0ac84f30cd25e7e826cca576738728aca2e729019b62f712a7eaa99f45d7e709",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_calendar.py",
+      "scope": "CalendarHTTPMixin.calendar_page",
+      "old_line": 104,
+      "new_line": 104,
+      "fingerprint": "f38501764719e2d67f9afcfed35a32f8641fd89a6ea052a5fa6b27a713cf77e8",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_calendar.py",
+      "scope": "CalendarHTTPMixin.calendar_page",
+      "old_line": 111,
+      "new_line": 111,
+      "fingerprint": "2ed252187e64ffd006dd2ad720188bbbc86feb7d25fabeb14a76491fddebdb53",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_calendar.py",
+      "scope": "CalendarHTTPMixin.calendar_page",
+      "old_line": 115,
+      "new_line": 115,
+      "fingerprint": "35de6293ede08d0726f1a4911f2a1d1bd431ad111f8cc108a201b79d6dc52fe6",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_calendar.py",
+      "scope": "CalendarHTTPMixin.calendar_page",
+      "old_line": 118,
+      "new_line": 118,
+      "fingerprint": "5e42ecd3d2fac6266d5abc78394ae2ec6691998c5f05b3cd4fa8af8b967cc821",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_calendar.py",
+      "scope": "CalendarHTTPMixin.calendar_page",
+      "old_line": 121,
+      "new_line": 121,
+      "fingerprint": "305525a456299c171480a2be9fd8ded2ea16c3e57e03fed16cab507941dfd8ef",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_cases.py",
+      "scope": "CasesHTTPMixin.cases",
+      "old_line": 209,
+      "new_line": 209,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_cases.py",
+      "scope": "CasesHTTPMixin.case_strategy_update",
+      "old_line": 428,
+      "new_line": 428,
+      "fingerprint": "d93aadb0c8740f8b73bc731c9dba311c38f7a10ae27cf9f4c32135433dd0923b",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_cases.py",
+      "scope": "CasesHTTPMixin.case_claim_add",
+      "old_line": 540,
+      "new_line": 540,
+      "fingerprint": "020aa10495a7c6cbbf968fcf2a1fc14ffa70d22d1da39818f7c18d9fecffd63d",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_cases.py",
+      "scope": "CasesHTTPMixin.case_claim_update",
+      "old_line": 553,
+      "new_line": 553,
+      "fingerprint": "7477967847d482e46348e42234cd064c245fcb5d4c5817d98c32ec4138404487",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_cases.py",
+      "scope": "CasesHTTPMixin.case_import",
+      "old_line": 2104,
+      "new_line": 2104,
+      "fingerprint": "406e498920d1bdb8b06eb863985d5e75d9589597d069b664f1b25dc9cc35ebe7",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_cases.py",
+      "scope": "CasesHTTPMixin.case_import",
+      "old_line": 2151,
+      "new_line": 2151,
+      "fingerprint": "88d285bddea6559cbfe5e65e87edbdcbf60030c44b9b77701693cce73c9e0bf6",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_entities.py",
+      "scope": "EntitiesHTTPMixin.entity_create",
+      "old_line": 29,
+      "new_line": 29,
+      "fingerprint": "3971a819448ea771328caad4c069c9f6d49d1769d1879974683f77aeab2efaae",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/ocr/worker.py",
+      "scope": "ensure_async_schema",
+      "old_line": 46,
+      "new_line": 47,
+      "fingerprint": "41659490092234dd0c3d14fca719025d82a426012c4f38087a372f1aa1e25057",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/tasks/assignments.py",
+      "scope": "selected_ids",
+      "old_line": 16,
+      "new_line": 16,
+      "fingerprint": "eef756a2910f222cc577550a4ce3f01e303628aac1d17e26f96d74f0e46e54c0",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/tasks/assignments.py",
+      "scope": "task_assignees_map",
+      "old_line": 34,
+      "new_line": 34,
+      "fingerprint": "3d4e950477912d92751b811de6139e786ae11905220b091180c805a8e5793d44",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_sync.py",
+      "scope": "_db_fingerprint",
+      "old_line": 269,
+      "new_line": 269,
+      "fingerprint": "ac032c573081798d718649874cc3e601d7475381c9bee1e1c57b5fd47faaa3c7",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_sync.py",
+      "scope": "_db_fingerprint",
+      "old_line": 275,
+      "new_line": 275,
+      "fingerprint": "e0a0dacf93262c0090ff001400de7d69ebc3cd7346af96d27304e9277b51d499",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_sync.py",
+      "scope": "_db_fingerprint",
+      "old_line": 278,
+      "new_line": 278,
+      "fingerprint": "0b6a7a864f902c39f836ad0f790a20f69f2c971f9709c82e190b249f7474a8d1",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_sync.py",
+      "scope": "_local_settings",
+      "old_line": 384,
+      "new_line": 384,
+      "fingerprint": "0a91bd06f1e66054a98176781ca772e6491e64d9839a33ed7cf74d1be97e1e87",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_ux6.py",
+      "scope": "delete_case_dependencies",
+      "old_line": 76,
+      "new_line": 76,
+      "fingerprint": "59b86cea47d4e25136b136735ce1a871451dc456660679a0a827b07347d2ee49",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_ux6.py",
+      "scope": "delete_case_dependencies",
+      "old_line": 86,
+      "new_line": 86,
+      "fingerprint": "2911dc087f09f4fd18de7b49dfb12d8fc03176e038bd4d09435db130909973a0",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_workspace_plus.py",
+      "scope": "WorkspacePlusMixin.appointment_restore",
+      "old_line": 352,
+      "new_line": 352,
+      "fingerprint": "e3d9d5638a7b37fb0d7ca1ae2f605730697e5cd369770f67df7c2a46c4742348",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/sql_identifiers.py",
+      "scope": "table_columns",
+      "old_line": 17,
+      "new_line": 17,
+      "fingerprint": "dfc500d5597d45699822338237a8df3dab2e745ecf07004503b47a711f895701",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/sql_identifiers.py",
+      "scope": "insert_record",
+      "old_line": 34,
+      "new_line": 34,
+      "fingerprint": "d2bd09aa65a67d92b6ccbf1e4d43b7e434416740b910a521cae56b5c59dbde32",
+      "scope_changed": false
+    },
+    {
+      "file": "TEST_CASE_WORKSPACE.py",
+      "scope": "main",
+      "old_line": 37,
+      "new_line": 37,
+      "fingerprint": "c5e956d7fb0508abe2876847f84202d8fff283bd00182a085c1b871f1fb53a75",
+      "scope_changed": false
+    },
+    {
+      "file": "TEST_DEV21_RECOVERY.py",
+      "scope": "make_rk_db",
+      "old_line": 10,
+      "new_line": 10,
+      "fingerprint": "f7248d9ba9abf8c4b9b3a05e915c1b9f0f10df9e7bab5b15e922f1c1a4c50a3e",
+      "scope_changed": false
+    },
+    {
+      "file": "TEST_DEV24_HOTFIX1.py",
+      "scope": "ReplaceTests.test_real_closed_sqlite_replacement",
+      "old_line": 44,
+      "new_line": 44,
+      "fingerprint": "d54faec099f75e4c5548965072cdc6aa93f17c038259c7e0e883cfb31461b22b",
+      "scope_changed": false
+    },
+    {
+      "file": "TEST_REFACTOR_CORE.py",
+      "scope": "Fixture.setUp",
+      "old_line": 40,
+      "new_line": 40,
+      "fingerprint": "2e13843806cb50d80bbfcc6583e24956375b63bbc76b8fc3cdd055ffdd491411",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/database.py",
+      "scope": "MigrationConnection.executescript",
+      "old_line": 53,
+      "new_line": 53,
+      "fingerprint": "982fb8839508a6ad8a208e7d29e6ed7044a11660cdc6d3a68a9a38171e9ffc8a",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/database.py",
+      "scope": "MigrationConnection.executescript",
+      "old_line": 56,
+      "new_line": 56,
+      "fingerprint": "982fb8839508a6ad8a208e7d29e6ed7044a11660cdc6d3a68a9a38171e9ffc8a",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/db_identity.py",
+      "scope": "check_identity",
+      "old_line": 29,
+      "new_line": 29,
+      "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/schema_constraints23.py",
+      "scope": "check_constraints",
+      "old_line": 27,
+      "new_line": 27,
+      "fingerprint": "a9032369e5d3b0905704bd88144f8aa89a00149e68705e32ed1e34a84af6dec3",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/schema_constraints23.py",
+      "scope": "check_constraints",
+      "old_line": 32,
+      "new_line": 32,
+      "fingerprint": "acd2113f6fbe0e1e4a80634cd84a7d7dfa86697608c957ce020cbbfaad2d9eea",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/schema_constraints23.py",
+      "scope": "check_constraints",
+      "old_line": 35,
+      "new_line": 35,
+      "fingerprint": "caff4f742a759bbdf62358464e2f6c00c881557a433d3f84ff6428ce47b2bbb5",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_core/schema_constraints23.py",
+      "scope": "check_constraints",
+      "old_line": 38,
+      "new_line": 38,
+      "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_dev3.py",
+      "scope": "Dev3Mixin.dev3_worktime_page",
+      "old_line": 135,
+      "new_line": 135,
+      "fingerprint": "f2ba305417f3d77d7d44d83d8a3ab49237e923eaa7738792ba188cac331b1a53",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_dev3.py",
+      "scope": "Dev3Mixin.dev3_worktime_page",
+      "old_line": 136,
+      "new_line": 136,
+      "fingerprint": "e3399ec02e4516f416a55fb93b172c73859c7bf3f40d742e8b88fd3a3ab6760d",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_dev3.py",
+      "scope": "Dev3Mixin.dev3_vault_page",
+      "old_line": 208,
+      "new_line": 208,
+      "fingerprint": "af2af846688d019c9a3fadc7298f414fa7d0742a7670af46afed2adb34a47ee2",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_dev3_core.py",
+      "scope": "time_csv",
+      "old_line": 212,
+      "new_line": 212,
+      "fingerprint": "6ccb360443ce5a2d85ecab5d1b467cd6a006ca60092373b4f9f3938849dd2ed5",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_dev4.py",
+      "scope": "Dev4Mixin.dev4_time_history",
+      "old_line": 87,
+      "new_line": 87,
+      "fingerprint": "1a19af6d09a7a5b17a962f767712020391d711bc8d4f9b21ad5eed578b6f2eac",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_dev4.py",
+      "scope": "Dev4Mixin.dev4_time_history",
+      "old_line": 88,
+      "new_line": 88,
+      "fingerprint": "0f8ec597fb76adbee208435d810f3d0073cdac3c69c684e7217ab01e005ff7cb",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_documents.py",
+      "scope": "DocumentsHTTPMixin.document_update",
+      "old_line": 158,
+      "new_line": 158,
+      "fingerprint": "9948d40ca7cd34eef4054c3f25046f13f5552c97f902f9040469281fc6f05a5e",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_drafts.py",
+      "scope": "DraftsHTTPMixin.drafts_page",
+      "old_line": 44,
+      "new_line": 44,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_tasks.py",
+      "scope": "TasksHTTPMixin.tasks_page",
+      "old_line": 494,
+      "new_line": 494,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_workspace.py",
+      "scope": "WorkspaceHTTPMixin.history_page",
+      "old_line": 132,
+      "new_line": 132,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_domains/http_workspace.py",
+      "scope": "WorkspaceHTTPMixin.entities_page",
+      "old_line": 201,
+      "new_line": 201,
+      "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_record_navigation.py",
+      "scope": "linked_records_panel",
+      "old_line": 128,
+      "new_line": 128,
+      "fingerprint": "9c0a1acc6b66aa30c1175639f9eb05026ddd5f1f9b21d3d2a4d58acdff85dd43",
+      "scope_changed": false
+    },
+    {
+      "file": "rk_record_navigation.py",
+      "scope": "linked_records_panel",
+      "old_line": 147,
+      "new_line": 147,
+      "fingerprint": "8a526feabc1f53bcb49bf28580979b5e4ce56f353247fb1d731a2d1f5099255c",
+      "scope_changed": false
+    }
+  ],
+  "dev35_changed_scopes": [
+    [
+      "http_backups.py",
+      "BackupsHTTPMixin.recovery_test_restore"
+    ],
+    [
+      "rk_core/snapshot_consistency.py",
+      "verify_restorable_database"
+    ],
+    [
+      "rk_domains/http_backups.py",
+      "BackupsHTTPMixin.recovery_test_restore"
+    ]
+  ],
+  "dev35_scope": "RK331–RK340 + dodatkowe ustalenia w docs/security/dev35_audit.md; nieznane ostrzeżenia pozostają otwarte"
 }

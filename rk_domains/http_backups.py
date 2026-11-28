@@ -5,6 +5,7 @@ from pathlib import Path
 from rk_core.helpers import esc
 from rk_core.failure_diagnostics import report_failure
 from rk_core.memory_backup import sqlite_snapshot_bytes
+from rk_core.backup_policy import backup_ok
 from urllib.parse import quote
 import io
 import json
@@ -15,7 +16,7 @@ import uuid
 import zipfile
 
 class BackupsHTTPMixin:
-    rk_required_services = ('APP_MODE', 'BACKUPS_DIR', 'CLOSE_BACKUPS_DIR', 'CloudCryptoError', 'DAILY_BACKUPS_DIR', 'DATA_DIR', 'DB_PATH', 'LOCAL_MODE', 'PENDING_RESTORE_MARKER', 'RECOVERY_DIR', 'VAULT_MAGIC', '_allowed_backup_by_token', '_database_summary', '_sqlite_backup', 'atomic_write_bytes', 'backup_secret', 'cloud_config', 'create_data_snapshot_zip', 'create_shutdown_backup', 'current_request_user', 'db', 'decrypt_cloud_snapshot', 'decrypt_vault', 'encrypt_cloud_snapshot', 'encrypt_vault', 'encrypted_blob', 'ensure_daily_backup', 'full_sqlite_integrity', 'immutable_audit', 'init_db', 'installed_import_source', 'layout', 'log_event', 'schedule_backup_restore', 'schedule_data_snapshot_restore', 'schedule_installed_import', 'settings_set', 'sqlite_integrity', 'validate_cloud_url', 'verify_snapshot_manifest')
+    rk_required_services = ('APP_MODE', 'BACKUPS_DIR', 'CLOSE_BACKUPS_DIR', 'CloudCryptoError', 'DAILY_BACKUPS_DIR', 'DATA_DIR', 'DB_PATH', 'LOCAL_MODE', 'PENDING_RESTORE_MARKER', 'RECOVERY_DIR', 'VAULT_MAGIC', '_allowed_backup_by_token', '_database_summary', '_sqlite_backup', 'atomic_write_bytes', 'backup_secret', 'backup_secret_for_write', 'cloud_config', 'create_data_snapshot_zip', 'create_shutdown_backup', 'current_request_user', 'db', 'decode_full_snapshot', 'decrypt_cloud_snapshot', 'decrypt_vault', 'encrypt_cloud_snapshot', 'encrypt_vault', 'encrypted_blob', 'ensure_daily_backup', 'full_sqlite_integrity', 'immutable_audit', 'init_db', 'installed_import_source', 'layout', 'log_event', 'schedule_backup_restore', 'schedule_data_snapshot_restore', 'schedule_installed_import', 'settings_set', 'sqlite_integrity', 'validate_cloud_url', 'verify_snapshot_manifest')
 
     def backups_page(self,message=''):
         APP_MODE = self.rk_runtime.APP_MODE
@@ -35,7 +36,7 @@ class BackupsHTTPMixin:
             folder.mkdir(parents=True,exist_ok=True)
             files=sorted(list(folder.glob('*.sqlite3'))+list(folder.glob('*.sqlite3.rkenc')),key=lambda x:x.stat().st_mtime,reverse=True)[:30]
             for x in files:
-                restore=(f"<form method='post' action='/backups/restore' style='display:inline' onsubmit=\"return confirm('Przygotować przywrócenie tej kopii? Bieżąca baza zostanie wcześniej zabezpieczona, a właściwe przywrócenie nastąpi po ponownym uruchomieniu.');\"><input type='hidden' name='backup' value='{esc(x.name)}'><button class='btn small'>Przywróć</button></form>" if current_request_user() and current_request_user()['role']=='admin' else '')
+                restore=(f"<form method='post' action='/backups/restore' style='display:inline' onsubmit=\"return confirm('Przygotować przywrócenie tej kopii? Bieżąca baza zostanie wcześniej zabezpieczona, a właściwe przywrócenie nastąpi po ponownym uruchomieniu.');\"><input type='hidden' name='backup' value='{esc(x.name)}'><input type='password' name='passphrase' placeholder='Hasło starszej kopii (opcjonalnie)' autocomplete='off'><button class='btn small'>Przywróć</button></form>" if current_request_user() and current_request_user()['role']=='admin' else '')
                 rows.append(f"<tr><td>{esc(label)}</td><td>{esc(datetime.fromtimestamp(x.stat().st_mtime).strftime('%d.%m.%Y %H:%M'))}</td><td>{esc(x.name)}{' 🔒' if x.name.endswith('.rkenc') else ''}</td><td>{x.stat().st_size/1024:.1f} KB</td><td>{restore}</td></tr>")
         msg=f"<div class='notice'>{esc(message)}</div>" if message else ''
         pending=''
@@ -84,7 +85,9 @@ class BackupsHTTPMixin:
         if not self.require_admin(): return
         p=_allowed_backup_by_token(f.get('backup',''))
         if not p: return self.backups_page('Nie znaleziono wskazanej kopii lub ścieżka jest niedozwolona.')
-        create_shutdown_backup(retention=30); ok,msg=schedule_backup_restore(p)
+        result=create_shutdown_backup(retention=30)
+        if not backup_ok(result):return self.backups_page('Nie wykonano kopii bezpieczeństwa. Przywracanie wstrzymane. Ustaw klucz lub sprawdź dziennik.')
+        ok,msg=schedule_backup_restore(p,f.get('passphrase',''))
         if ok:
             try:
                 with db() as con: immutable_audit(con,None,'backup',None,'Zaplanowano przywrócenie backupu',p.name,self.current_author(f))
@@ -113,7 +116,7 @@ class BackupsHTTPMixin:
         state=(f"<span class='backup-ok'>✓ quick_check: {esc(quick_reason)}</span>" if quick_ok else f"<span class='conflict-warning'>⚠ quick_check: {esc(quick_reason)}</span>")
         body=f"""<div class='topbar'><div><h1>Recovery i integralność</h1><div class='sub'>Kontrola bazy, ręczne kopie i pełny przenośny snapshot danych.</div></div><a class='btn' href='/backups'>← Kopie bezpieczeństwa</a></div>{msg}
         <div class='grid'><div class='card span6'><h2>Stan bazy</h2><p>{state}</p><p>{last_html}</p><form method='post' action='/recovery/check'><button class='btn primary'>Uruchom pełny integrity_check</button></form><p class='small muted'>Pełny test jest dokładniejszy niż codzienny quick_check i może potrwać dłużej przy dużej bazie.</p></div>
-        <div class='card span6'><h2>Kopia ratunkowa</h2><p><b>Znalezione kopie:</b> {backups}</p><form method='post' action='/backup/manual' style='margin-bottom:8px'><button class='btn'>Wykonaj backup teraz</button></form><form method='post' action='/recovery/test-restore' style='display:inline'><button class='btn'>Przetestuj odtworzenie</button></form> <a class='btn primary' href='/backup/snapshot'>Pobierz pełny snapshot</a><p class='small muted'>Test tworzy pełny snapshot, odtwarza jego bazę w katalogu tymczasowym i sprawdza obecność wszystkich plików dokumentów. Nie zmienia bieżących danych.</p><hr><form method='post' enctype='multipart/form-data' action='/recovery/snapshot-import' onsubmit="return confirm('Przygotować przywrócenie pełnego snapshotu? Bieżący stan zostanie zabezpieczony, a przełączenie nastąpi po restarcie.');"><label>Przywróć pełny snapshot</label><input type='file' name='snapshot' accept='.zip,.rkenc' required><label>Hasło (tylko dla pliku .rkenc)</label><input type='password' name='passphrase' autocomplete='off'><button class='btn'>Zweryfikuj i przygotuj restore</button></form></div></div>
+        <div class='card span6'><h2>Kopia ratunkowa</h2><p><b>Znalezione kopie:</b> {backups}</p><form method='post' action='/backup/manual' style='margin-bottom:8px'><button class='btn'>Wykonaj backup teraz</button></form><form method='post' action='/recovery/test-restore' style='display:inline'><button class='btn'>Przetestuj odtworzenie</button></form> <a class='btn primary' href='/backup/snapshot'>Pobierz pełny snapshot</a><p class='small muted'>Test tworzy pełny snapshot, odtwarza jego bazę w pamięci i sprawdza obecność wszystkich plików dokumentów. Nie zmienia bieżących danych.</p><hr><form method='post' enctype='multipart/form-data' action='/recovery/snapshot-import' onsubmit="return confirm('Przygotować przywrócenie pełnego snapshotu? Bieżący stan zostanie zabezpieczony, a przełączenie nastąpi po restarcie.');"><label>Przywróć pełny snapshot</label><input type='file' name='snapshot' accept='.zip,.rkenc' required><label>Hasło (tylko dla pliku .rkenc)</label><input type='password' name='passphrase' autocomplete='off'><label><input type='checkbox' name='allow_plaintext' value='1'> Potwierdzam zaufane pochodzenie jawnego ZIP</label><button class='btn'>Zweryfikuj i przygotuj restore</button></form></div></div>
         <br><div class='card'><h2>Tryb ratunkowy</h2><p>Przy starcie RK KANCELARIA sprawdza bazę i zachowuje kopie przed operacjami przywracania/importu. Uszkodzonego pliku nie nadpisujemy „w ciemno”. Przywrócenie backupu jest planowane i wykonywane dopiero po restarcie programu.</p><p><b>Katalog Recovery:</b><br><code>{esc(str(RECOVERY_DIR))}</code></p></div>"""
         self.send_html(layout('Recovery',body,'recovery'))
 
@@ -142,16 +145,17 @@ class BackupsHTTPMixin:
         author=self.current_author(f)
         try:
             raw,name=create_data_snapshot_zip()
-            with zipfile.ZipFile(io.BytesIO(raw),'r') as z, tempfile.TemporaryDirectory(prefix='rk_restore_test_') as td:
+            with zipfile.ZipFile(io.BytesIO(raw),'r') as z:
                 names=set(z.namelist())
                 manifest=json.loads(z.read('snapshot.json').decode('utf-8'))
                 checked=verify_snapshot_manifest(z,manifest,allow_legacy=True)
-                db_copy=Path(td)/'sprawnik.sqlite3'
-                atomic_write_bytes(db_copy,z.read('sprawnik.sqlite3'))
-                ok,details=full_sqlite_integrity(db_copy)
-                if not ok: raise RuntimeError(details)
-                test_con=sqlite3.connect(db_copy); test_con.row_factory=sqlite3.Row
+                from rk_core.memory_backup import MAX_DATABASE_BYTES
+                if z.getinfo('sprawnik.sqlite3').file_size>MAX_DATABASE_BYTES:raise RuntimeError('Baza przekracza limit testu w pamięci')
+                test_con=sqlite3.connect(':memory:'); test_con.row_factory=sqlite3.Row
                 try:
+                    test_con.deserialize(z.read('sprawnik.sqlite3'))
+                    test_con.execute('PRAGMA trusted_schema=OFF')
+                    if [tuple(r) for r in test_con.execute('PRAGMA integrity_check')]!=[('ok',)]:raise RuntimeError('Naruszona integralność bazy')
                     counts={t:int(test_con.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0]) for t in ('cases','documents','tasks','case_assertions','case_claims')}
                     missing=[]
                     for d in test_con.execute("SELECT case_id,stored_name FROM documents WHERE stored_name<>''"):
@@ -179,6 +183,7 @@ class BackupsHTTPMixin:
         immutable_audit = self.rk_runtime.immutable_audit
         if not self.require_admin(): return
         when,path=create_shutdown_backup(retention=30)
+        if not backup_ok((when,path)):return self.recovery_page('Nie wykonano backupu. Ustaw klucz lub sprawdź dziennik.')
         try:
             with db() as con: immutable_audit(con,None,'backup',None,'Wykonano ręczny backup',str(path),self.current_author(f))
         except Exception as exc:
@@ -235,11 +240,10 @@ class BackupsHTTPMixin:
         if not self.require_admin(): return
         uploaded=files.get('snapshot')
         if not uploaded or not uploaded[1]: return self.recovery_page('Wybierz plik snapshot ZIP lub RKENC.')
-        raw=uploaded[1]
-        if raw.startswith(VAULT_MAGIC):
-            try:raw=decrypt_vault(raw,f.get('passphrase',''))
-            except ValueError as exc:return self.recovery_page('Błąd hasła kopii lub uszkodzona kopia: '+str(exc))
-        create_shutdown_backup(retention=30)
+        try:raw=self.rk_runtime.decode_full_snapshot(uploaded[1],f.get('passphrase',''),allow_plaintext=f.get('allow_plaintext')=='1')
+        except (ValueError,RuntimeError):return self.recovery_page('Nie uwierzytelniono kopii albo nie potwierdzono zaufanego pochodzenia ZIP.')
+        result=create_shutdown_backup(retention=30)
+        if not backup_ok(result):return self.recovery_page('Nie wykonano kopii bezpieczeństwa. Przywracanie wstrzymane.')
         ok,msg=schedule_data_snapshot_restore(raw,uploaded[0] or 'snapshot',0)
         if ok:
             try:
@@ -368,11 +372,16 @@ class BackupsHTTPMixin:
             validate_cloud_url(cfg['url'])
             raw,meta=pull_snapshot(cfg['url'],cfg['office_id'],cfg['token'])
             plaintext=decrypt_cloud_snapshot(raw,passphrase) # authenticate before any DB modification
-            create_shutdown_backup(retention=30)
+            result=create_shutdown_backup(retention=30)
+            if not backup_ok(result):return self.cloud_page('Nie wykonano kopii bezpieczeństwa. Przywracanie Cloud wstrzymane.')
             ok,msg=schedule_data_snapshot_restore(plaintext,f"Cloud {cfg['office_id']}",meta.version)
             if ok:
-                with db() as con:immutable_audit(con,None,'cloud',None,
-                    'Zaplanowano przywrócenie zaszyfrowanego Cloud',f'Wersja: {meta.version}',self.current_author(f))
+                try:
+                    with db() as con:immutable_audit(con,None,'cloud',None,
+                        'Zaplanowano przywrócenie zaszyfrowanego Cloud',f'Wersja: {meta.version}',self.current_author(f))
+                except Exception as exc:
+                    report_failure('cloud.restore_audit',exc)
+                    msg+=' UWAGA: operacja została zaplanowana, ale zapis audytu nie powiódł się.'
             return self.cloud_page(msg)
         except Exception as exc:return self.cloud_page('Nie pobrano danych: '+str(exc))
 
@@ -386,13 +395,16 @@ class BackupsHTTPMixin:
         encrypted_blob = self.rk_runtime.encrypted_blob
         immutable_audit = self.rk_runtime.immutable_audit
         if not self.require_admin(): return
-        with db() as con: secret=backup_secret(con)
-        if not secret: return self.security_page('Najpierw ustaw klucz szyfrowania backupów.')
+        try:
+            with db() as con: secret=self.rk_runtime.backup_secret_for_write(con)
+        except Exception as exc:
+            report_failure('backup.download_key',exc)
+            return self.security_page('Najpierw ustaw dostępny klucz szyfrowania backupów.')
         # No plaintext staging file on disk, including on encryption failure.
         raw=sqlite_snapshot_bytes(DB_PATH)
         data=encrypted_blob(raw,secret); name=f"rk_kancelaria_{datetime.now().strftime('%Y%m%d_%H%M%S')}.sqlite3.rkenc"
         with db() as con: immutable_audit(con,None,'backup',None,'Pobrano zaszyfrowany backup',name,self.current_author(f))
-        self.send_response(200); self.send_header('Content-Type','application/octet-stream'); self.send_header('Content-Disposition',f'attachment; filename="{name}"'); self.send_header('Content-Length',str(len(data))); self.end_headers(); self.wfile.write(data)
+        self.send_response(200); self.send_header('Content-Type','application/octet-stream'); self.send_header('Content-Disposition',f'attachment; filename="{name}"'); self.send_header('Content-Length',str(len(data))); self.send_header('Cache-Control','no-store'); self.end_headers(); self.wfile.write(data)
 
 
     def backup(self):
@@ -403,8 +415,7 @@ class BackupsHTTPMixin:
         if not DB_PATH.exists(): init_db()
         # Nie czytamy samego pliku .sqlite3, bo aktywne dane mogą być jeszcze w WAL.
         # SQLite backup API tworzy spójną migawkę.
-        with tempfile.TemporaryDirectory(prefix='rk_backup_') as td:
-            tmp=Path(td)/'backup.sqlite3'; _sqlite_backup(DB_PATH,tmp); data=tmp.read_bytes()
+        data=sqlite_snapshot_bytes(DB_PATH)
         name=f"rk_kancelaria_backup_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.sqlite3"
-        self.send_response(200); self.send_header('Content-Type','application/octet-stream'); self.send_header('Content-Disposition',f'attachment; filename="{name}"'); self.send_header('Content-Length',str(len(data))); self.end_headers(); self.wfile.write(data)
+        self.send_response(200); self.send_header('Content-Type','application/octet-stream'); self.send_header('Content-Disposition',f'attachment; filename="{name}"'); self.send_header('Content-Length',str(len(data))); self.send_header('Cache-Control','no-store'); self.end_headers(); self.wfile.write(data)
 

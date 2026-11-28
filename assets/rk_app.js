@@ -18,7 +18,7 @@
   function formState(form) {
     let s = state.get(form);
     if (!s) {
-      s = {timer: null, revision: 0, flight: null, submitting: false};
+      s = {timer: null, revision: 0, flight: null, submitting: false, location: null};
       state.set(form, s);
     }
     return s;
@@ -49,7 +49,10 @@
         if (r.status !== 204 || r.headers.get('X-RK-Autosave-Ack') !== '1') {
           status('Nie potwierdzono zapisu'); return false;
         }
-        if (s.revision === revision) {dirty.delete(form); status('Zapisano');}
+        if (s.revision === revision) {
+          s.location = r.headers.get('X-RK-Autosave-Location');
+          dirty.delete(form); status('Zapisano');
+        }
         return true;
       } catch (_) {status('Zmiany czekają na zapis'); return false;}
       finally {
@@ -72,21 +75,19 @@
     form.addEventListener('input', e => {if (e.target && e.target.type !== 'file') schedule();}, {passive:true});
     form.addEventListener('change', e => {if (e.target && e.target.type !== 'file') schedule();}, {passive:true});
     form.addEventListener('submit', e => {
+      e.preventDefault();
+      if (s.submitting || closeState === 'pending') return;
       clearTimeout(s.timer);
-      if (s.flight) {
-        e.preventDefault();
-        if (s.submitting) return;
-        s.submitting = true;
-        const button = e.submitter;
-        s.flight.then(() => {
-          s.submitting = false;
-          if (form.checkValidity()) {
-            try { if (button) form.requestSubmit(button); else form.requestSubmit(); } catch (_) { status('Nie wysłano formularza'); }
-          }
-        });
-        return;
-      }
-      dirty.delete(form);
+      s.revision++; dirty.add(form); s.submitting=true;
+      flushConfirmed().then(ok => {
+        if (!ok) {status('Nie zapisano formularza'); return;}
+        // If close started meanwhile, keep the current page; close owns the decision.
+        if (closeState === 'pending' || closeState === 'saved' || dirty.size) return;
+        const target = s.location;
+        if (typeof target === 'string' && target.startsWith('/') && !target.startsWith('//') && !target.includes('\\')) {
+          window.location.assign(target);
+        }
+      }, () => status('Nie zapisano formularza')).finally(() => {s.submitting=false;});
     });
   });
   async function flushConfirmed(isCurrent = () => true) {
@@ -96,25 +97,30 @@
       for (const form of forms) {
         if (!isCurrent()) return false;
         const s = formState(form); clearTimeout(s.timer);
-        if (s.submitting || !(await saveForm(form))) return false;
+        if (!(await saveForm(form))) return false;
       }
     }
     return isCurrent() && dirty.size === 0;
   }
   window.rkFlushAutosave = flushConfirmed;
+  let nativeSubmitPending = false;
+  document.addEventListener('submit', e => {
+    if (!e.defaultPrevented && !e.target?.matches?.('form[data-autosave="1"]')) nativeSubmitPending=true;
+  });
   window.rkPrepareClose = () => {
     if (closeState === 'pending') return closeState;
+    if (nativeSubmitPending) {closeState='failed';return closeState;}
     closeState = 'pending';
     const generation = ++closeGeneration;
     const current = () => generation === closeGeneration;
-    flushConfirmed(current).then(ok => {if (current()) closeState = ok && dirty.size === 0 ? 'saved' : 'failed';}, () => {if (current()) closeState='failed';});
+    flushConfirmed(current).then(ok => {if (current()) closeState = ok && dirty.size === 0 && !nativeSubmitPending ? 'saved' : 'failed';}, () => {if (current()) closeState='failed';});
     return closeState;
   };
   window.rkCancelClose = () => {
     closeGeneration++; closeState = 'idle';
     dirty.forEach(form => {const s = formState(form); clearTimeout(s.timer); s.timer = setTimeout(() => saveForm(form), 350);});
   };
-  window.rkCloseStatus = () => closeState === 'saved' && dirty.size ? 'failed' : closeState;
+  window.rkCloseStatus = () => closeState === 'saved' && (dirty.size || nativeSubmitPending) ? 'failed' : closeState;
   function flushDirtyWithBeacon() {
     dirty.forEach(form => {
       const s = formState(form);

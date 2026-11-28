@@ -13,6 +13,7 @@ import json
 import mimetypes
 import re
 import shutil
+import sqlite3
 import sys
 import uuid
 from datetime import date
@@ -320,8 +321,9 @@ class InboxMixin:
                 try:
                     con.execute("INSERT INTO document_fts(document_id,case_id,title,filename,body) VALUES(?,?,?,?,?)",
                                 (doc_id, cid, title, original, live['extracted_text']))
-                except Exception:
-                    pass
+                except sqlite3.Error as exc:
+                    from rk_core.failure_diagnostics import report_failure
+                    report_failure("inbox.fts_index",exc)
                 a.audit(con, cid, 'document', doc_id, 'Przyjęto pismo ze skrzynki wpływu',
                         f'{title}; plik: {original}; zweryfikował: {author}', author)
                 for kind, item_title, due, priority, source in selected:

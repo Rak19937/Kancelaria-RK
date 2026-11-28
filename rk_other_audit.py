@@ -9,18 +9,41 @@ from pathlib import Path
 from rk_sql_audit import LEDGER
 
 
+def ast_risk_hits(tree,code):
+    """Actual AST sites, including multiline clauses and direct builtins aliases.
+    Not a general dataflow analysis; dynamic aliasing remains a DEV4 review.
+    """
+    import ast
+    if code=='EVAL_OR_EXEC':
+        aliases={'eval','exec'}; modules={'builtins','__builtins__'}
+        for n in ast.walk(tree):
+            if isinstance(n,ast.ImportFrom) and n.module=='builtins':
+                aliases.update(x.asname or x.name for x in n.names if x.name in ('eval','exec'))
+            elif isinstance(n,ast.Import):
+                modules.update(x.asname or x.name for x in n.names if x.name=='builtins')
+        found=[]
+        for n in ast.walk(tree):
+            if not isinstance(n,ast.Call):continue
+            f=n.func
+            if (isinstance(f,ast.Name) and f.id in aliases) or (isinstance(f,ast.Attribute) and f.attr in ('eval','exec') and isinstance(f.value,ast.Name) and f.value.id in modules):
+                found.append(f.lineno)
+        return sorted(set(found))
+    if code=='BROAD_EXCEPT_PASS':
+        def broad(t):
+            if isinstance(t,ast.Name):return t.id in ('Exception','BaseException')
+            if isinstance(t,ast.Attribute):return isinstance(t.value,ast.Name) and t.value.id=='builtins' and t.attr in ('Exception','BaseException')
+            if isinstance(t,ast.Tuple):return any(broad(x) for x in t.elts)
+            return False
+        def silent(n):
+            body=n.body
+            return len(body)==1 and (isinstance(body[0],ast.Pass) or (isinstance(body[0],ast.Return) and (body[0].value is None or isinstance(body[0].value,ast.Constant) and body[0].value.value is None)))
+        return sorted({n.lineno for n in ast.walk(tree) if isinstance(n,ast.ExceptHandler) and broad(n.type) and silent(n)})
+    return []
+
+
 def executable_hit(tree,code,line):
     if code not in ('EVAL_OR_EXEC','BROAD_EXCEPT_PASS'):return True
-    for node in ast.walk(tree):
-        if code=='EVAL_OR_EXEC':
-            if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id in ('eval','exec') and node.func.lineno==line:
-                return True
-        elif isinstance(node,ast.ExceptHandler) and node.lineno==line:
-            # Keep actual broad exception clauses, regardless of body form; the
-            # original regex already determined whether this line is suspicious.
-            if isinstance(node.type,ast.Name) and node.type.id in ('Exception','BaseException'):
-                return True
-    return False
+    return line in ast_risk_hits(tree,code)
 
 
 def source_hash(path):

@@ -54,7 +54,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Navigation regression' }
           python -X utf8 AUDYT_I_TESTY_RK_040_DEV2.py --skip-tests --out RAPORT_CI_STATYCZNY.json
           if ($LASTEXITCODE -ne 0) { throw 'Syntax audit failed' }
-          python -X utf8 RK_DEV5_AUDYT_REPO.py --root . --out RAPORT_CI_BEZPIECZENSTWO.json
+          python -X utf8 RK_DEV5_AUDYT_REPO.py --root . --out RAPORT_CI_BEZPIECZENSTWO.json --strict
           if ($LASTEXITCODE -ne 0) { throw 'Repository audit failed' }
           python -c "from PySide6.QtWebEngineWidgets import QWebEngineView"
           if ($LASTEXITCODE -ne 0) { throw 'Qt WebEngine missing' }
