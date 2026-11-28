@@ -83,6 +83,7 @@
         if (!ok) {status('Nie zapisano formularza'); return;}
         // If close started meanwhile, keep the current page; close owns the decision.
         if (closeState === 'pending' || closeState === 'saved' || dirty.size) return;
+        if (nativeDirty.size || nativeSubmitPending) {status('Zapisano. Inne formularze wymagają sprawdzenia.'); return;}
         const target = s.location;
         if (typeof target === 'string' && target.startsWith('/') && !target.startsWith('//') && !target.includes('\\')) {
           window.location.assign(target);
@@ -103,24 +104,51 @@
     return isCurrent() && dirty.size === 0;
   }
   window.rkFlushAutosave = flushConfirmed;
+  // Native POST forms (including multipart drafts) are never auto-submitted.
+  // Track edits conservatively until a fresh document is loaded. A submit is
+  // not proof of persistence; closing during that request remains unsafe.
+  const nativeDirty = new Set();
   let nativeSubmitPending = false;
+  let nativeNavigation = null;
+  function noteNativeEdit(e) {
+    const field = e.target;
+    const form = field?.form;
+    if (!form || String(form.method).toLowerCase() !== 'post' ||
+        form.matches('form[data-autosave="1"]') || field.disabled ||
+        ['hidden','submit','button','reset','image'].includes(field.type)) return;
+    nativeDirty.add(form);
+    // Any new edit invalidates the one-shot navigation exemption.
+    nativeNavigation = null;
+  }
+  document.addEventListener('input', noteNativeEdit, {passive:true});
+  document.addEventListener('change', noteNativeEdit, {passive:true});
   document.addEventListener('submit', e => {
-    if (!e.defaultPrevented && !e.target?.matches?.('form[data-autosave="1"]')) nativeSubmitPending=true;
+    const form = e.target;
+    if (e.defaultPrevented || !form || form.matches?.('form[data-autosave="1"]') ||
+        String(form.method).toLowerCase() === 'get') return;
+    nativeSubmitPending=true;
+    // Permit only the expected navigation of this very form, not the loss
+    // of other forms. Do not clear nativeDirty or claim an ACK.
+    const attempt={form,event:e};
+    nativeNavigation=attempt;
+    setTimeout(() => {if (nativeNavigation===attempt) nativeNavigation=null;}, 1000);
   });
+  window.addEventListener('pageshow', () => {nativeNavigation=null;});
+  function hasUnconfirmedNative() {return nativeDirty.size !== 0 || nativeSubmitPending;}
   window.rkPrepareClose = () => {
     if (closeState === 'pending') return closeState;
-    if (nativeSubmitPending) {closeState='failed';return closeState;}
+    if (hasUnconfirmedNative()) {closeState='failed';return closeState;}
     closeState = 'pending';
     const generation = ++closeGeneration;
     const current = () => generation === closeGeneration;
-    flushConfirmed(current).then(ok => {if (current()) closeState = ok && dirty.size === 0 && !nativeSubmitPending ? 'saved' : 'failed';}, () => {if (current()) closeState='failed';});
+    flushConfirmed(current).then(ok => {if (current()) closeState = ok && dirty.size === 0 && !hasUnconfirmedNative() ? 'saved' : 'failed';}, () => {if (current()) closeState='failed';});
     return closeState;
   };
   window.rkCancelClose = () => {
     closeGeneration++; closeState = 'idle';
     dirty.forEach(form => {const s = formState(form); clearTimeout(s.timer); s.timer = setTimeout(() => saveForm(form), 350);});
   };
-  window.rkCloseStatus = () => closeState === 'saved' && (dirty.size || nativeSubmitPending) ? 'failed' : closeState;
+  window.rkCloseStatus = () => closeState === 'saved' && (dirty.size || hasUnconfirmedNative()) ? 'failed' : closeState;
   function flushDirtyWithBeacon() {
     dirty.forEach(form => {
       const s = formState(form);
@@ -132,7 +160,10 @@
     });
   }
   window.addEventListener('beforeunload', e => {
-    if (!dirty.size) return;
+    const expected = nativeNavigation;
+    nativeNavigation=null;
+    const otherNative = [...nativeDirty].some(form => !expected || expected.event.defaultPrevented || expected.form !== form);
+    if (!dirty.size && !otherNative) return;
     e.preventDefault(); e.returnValue = '';
   });
 

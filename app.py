@@ -805,7 +805,10 @@ def recover_database_if_needed() -> str:
 def _prune_encrypted_backups(folder,pattern,retention):
     # Never erase historical plaintext/failed staging automatically. Retention
     # of completed encrypted copies occurs only after a new verified write.
+    # Pending restore (including uncertain staging) takes precedence over retention.
     try:
+        if PENDING_RESTORE_MARKER.exists():return
+        _require_empty_pending()
         from rk_core.safe_paths import checked_chain
         files=[]
         for path in folder.glob(pattern):
@@ -817,14 +820,14 @@ def _prune_encrypted_backups(folder,pattern,retention):
 
 
 @guarded
-def create_shutdown_backup(retention: int = 30) -> tuple[str,str]:
+def create_shutdown_backup(retention: int = 30, *, prune=True) -> tuple[str,str]:
     try:
         if not DB_PATH.exists(): return '—','Brak bazy źródłowej.'
         with db() as con: secret=backup_secret_for_write(con)
         stamp=datetime.now().strftime('%Y%m%d_%H%M%S_%f')
         dest=CLOSE_BACKUPS_DIR/f'rk_kancelaria_close_{stamp}.sqlite3.rkenc'
         result=write_encrypted_database(DB_PATH,dest,secret,encrypted_blob,decrypted_blob)
-        _prune_encrypted_backups(CLOSE_BACKUPS_DIR,'rk_kancelaria_close_*.sqlite3.rkenc',max(2,int(retention)))
+        if prune:_prune_encrypted_backups(CLOSE_BACKUPS_DIR,'rk_kancelaria_close_*.sqlite3.rkenc',max(2,int(retention)))
         return result
     except Exception as exc:
         report_failure('backup.shutdown',exc)
@@ -1925,7 +1928,7 @@ def backup_secret(con: sqlite3.Connection) -> str:
 
 def save_backup_secret(con: sqlite3.Connection, secret: str) -> bool:
     secret=(secret or '').strip()
-    if not secret: return False
+    if len(secret)<12: return False
     env=os.getenv('RK_BACKUP_KEY','').strip()
     if env:
         if not hmac.compare_digest(env.encode('utf-8'),secret.encode('utf-8')): return False
@@ -2141,7 +2144,7 @@ def purge_old_trash() -> None:
 
 
 @guarded
-def ensure_daily_backup() -> tuple[str,str]:
+def ensure_daily_backup(*, prune=True) -> tuple[str,str]:
     """One verified encrypted SQLite backup per day. No plaintext fallback."""
     try:
         if not DB_PATH.exists() or not _looks_like_sqlite(DB_PATH): return '—','Brak prawidłowej bazy źródłowej.'
@@ -2162,7 +2165,7 @@ def ensure_daily_backup() -> tuple[str,str]:
         stamp=datetime.now().strftime('%H%M%S_%f')
         p=DAILY_BACKUPS_DIR/f'rk_kancelaria_{today}_{stamp}.sqlite3.rkenc'
         result=write_encrypted_database(DB_PATH,p,secret,encrypted_blob,decrypted_blob)
-        _prune_encrypted_backups(DAILY_BACKUPS_DIR,'rk_kancelaria_*.sqlite3.rkenc',30)
+        if prune:_prune_encrypted_backups(DAILY_BACKUPS_DIR,'rk_kancelaria_*.sqlite3.rkenc',30)
         return result
     except Exception as exc:
         report_failure('backup.daily',exc)
@@ -3461,7 +3464,7 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
     def security_key_update(self,f):
         if not self.require_admin(): return
         s1=f.get('secret','') or ''; s2=f.get('secret2','') or ''
-        if len(s1)<12 or s1!=s2: return self.security_page('Klucz musi mieć co najmniej 12 znaków, a oba pola muszą być identyczne.')
+        if len(s1.strip())<12 or s1!=s2: return self.security_page('Klucz musi mieć co najmniej 12 znaków po usunięciu skrajnych spacji, a oba pola muszą być identyczne.')
         captured=False; previous_sidecar=None
         try:
             if os.name=='nt' and not os.getenv('RK_BACKUP_KEY','').strip():

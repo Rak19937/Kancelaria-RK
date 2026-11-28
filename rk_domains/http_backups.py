@@ -6,6 +6,7 @@ from rk_core.helpers import esc
 from rk_core.failure_diagnostics import report_failure
 from rk_core.memory_backup import sqlite_snapshot_bytes
 from rk_core.backup_policy import backup_ok
+from rk_core.data_guard import data_guard
 from urllib.parse import quote
 import io
 import json
@@ -31,7 +32,7 @@ class BackupsHTTPMixin:
         installed_import_source = self.rk_runtime.installed_import_source
         layout = self.rk_runtime.layout
         sqlite_integrity = self.rk_runtime.sqlite_integrity
-        when,path=ensure_daily_backup(); groups=[('Dzienne',DAILY_BACKUPS_DIR),('Przy zamykaniu',CLOSE_BACKUPS_DIR),('Przed aktualizacją',BACKUPS_DIR)]; rows=[]
+        when,path=ensure_daily_backup(prune=False); groups=[('Dzienne',DAILY_BACKUPS_DIR),('Przy zamykaniu',CLOSE_BACKUPS_DIR),('Przed aktualizacją',BACKUPS_DIR)]; rows=[]
         for label,folder in groups:
             folder.mkdir(parents=True,exist_ok=True)
             files=sorted(list(folder.glob('*.sqlite3'))+list(folder.glob('*.sqlite3.rkenc')),key=lambda x:x.stat().st_mtime,reverse=True)[:30]
@@ -83,11 +84,18 @@ class BackupsHTTPMixin:
         immutable_audit = self.rk_runtime.immutable_audit
         schedule_backup_restore = self.rk_runtime.schedule_backup_restore
         if not self.require_admin(): return
-        p=_allowed_backup_by_token(f.get('backup',''))
-        if not p: return self.backups_page('Nie znaleziono wskazanej kopii lub ścieżka jest niedozwolona.')
-        result=create_shutdown_backup(retention=30)
-        if not backup_ok(result):return self.backups_page('Nie wykonano kopii bezpieczeństwa. Przywracanie wstrzymane. Ustaw klucz lub sprawdź dziennik.')
-        ok,msg=schedule_backup_restore(p,f.get('passphrase',''))
+        # The same reentrant lock covers lookup, safety copy and authenticated
+        # staging. No other RK backup can prune the selected source in between.
+        with data_guard():
+            p=_allowed_backup_by_token(f.get('backup',''))
+            if not p:
+                ok,msg=False,'Nie znaleziono wskazanej kopii lub ścieżka jest niedozwolona.'
+            else:
+                result=create_shutdown_backup(retention=30,prune=False)
+                if not backup_ok(result):
+                    ok,msg=False,'Nie wykonano kopii bezpieczeństwa. Przywracanie wstrzymane. Ustaw klucz lub sprawdź dziennik.'
+                else:
+                    ok,msg=schedule_backup_restore(p,f.get('passphrase',''))
         if ok:
             try:
                 with db() as con: immutable_audit(con,None,'backup',None,'Zaplanowano przywrócenie backupu',p.name,self.current_author(f))
