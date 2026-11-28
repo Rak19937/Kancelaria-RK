@@ -1,0 +1,10 @@
+# DEV3.5 HF2 — download forms and CI labels
+
+Base: ea30c7b7ababa3262add425eb2fc0cac3e362303 (DEV3.5 HF1).
+
+- RK354: native POST to the two exact, same-origin download-only routes `/backup/encrypted` and `/backup/snapshot/download` does not set the persistent-record submission latch. Snapshot password inputs are ephemeral, not record edits. No general exemption for POST, no clearing of existing native dirty or autosave state, no automatic submission, no fetch/Blob buffering or changes to HTTP/auth/CSRF. Unexpected form fields remain protected. A submitter override or a non-self target excludes the submission from the exemption. Downloads invalidate a previous one-shot native navigation exemption. The server continues to drain accepted HTTP requests on exit; `saved` concerns edits to office records, not whether a download was completed. Users may still need to wait for an in-progress download.
+- Qt: a completed load (including `loadFinished(False)`, which can accompany failed or non-document navigation) clears `_page_loading`; JS confirmation is still required, and actual in-progress load or missing/failed confirmation still warns. This is a conservative compatibility adjustment; no interactive Qt execution in preparation of this patch.
+- RK356: only the active build workflow's ZIP/artifact names updated to DEV3.5 HF2. Historical root workflow copies untouched.
+- RK355: existing one-shot native submit navigation logic is not redesigned; browser/Qt interactive verification remains necessary.
+
+No application backend, SQL, schema 334, cryptographic format, retention, recovery, synchronization, or permissions changes. Dependency inventory renewal limited to exact changed/new paths; SQL and non-SQL review entries unchanged. Full baseline and candidate audit required, identical 95 SQL acceptances and 4 other acceptances. Run all committed test suites plus new regression before applying to clean worktree. No commit/push performed by installer. Test only with synthetic data; no production sign-off implied.

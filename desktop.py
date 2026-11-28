@@ -446,7 +446,10 @@ def main() -> int:
                 self.profile.downloadRequested.connect(self.on_download)
                 self.view.renderProcessTerminated.connect(self.render_terminated)
                 self.view.loadStarted.connect(lambda: setattr(self,"_page_loading",True))
-                self.view.loadFinished.connect(lambda ok: setattr(self,"_page_loading",not ok))
+                # Finished is not the same as successful. A download or failed
+                # navigation may leave the current document intact. Its JS must
+                # still confirm safe close; an actually loading page still warns.
+                self.view.loadFinished.connect(lambda ok: setattr(self,"_page_loading",False))
                 # Przycisk „Zamknij program” działa przez lokalny znacznik. Dzięki
                 # temu backend nie próbuje ubijać procesu GUI z wątku HTTP.
                 self.exit_timer=QTimer(self); self.exit_timer.setInterval(300); self.exit_timer.timeout.connect(self.check_exit_request); self.exit_timer.start()

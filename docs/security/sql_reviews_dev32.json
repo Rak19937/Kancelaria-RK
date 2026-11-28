@@ -3193,7 +3193,7 @@
   "hf1_base_commit": "7250c5aea46053bb8e867b71558a76dfef2d6752",
   "dependency_policy": "Whole source inventory; change/add/remove reopens all approvals, no automatic renewal.",
   "dependency_inventory": {
-    ".github/workflows/aktualizacja-dev5.yml": "2888e2afb96c821554c25054fee9f5efdbd8082b866b1973b7a55e44164059bf",
+    ".github/workflows/aktualizacja-dev5.yml": "6da546edb07d5c71462ad9d2f2d1644ca6f9abd314391d7e0296537e2dc40880",
     ".github/workflows/main.yml": "f5a20cd6e22748a5fee1b3bad10bede4b5f3486e2c16fd127819365b49b279e1",
     "AKTUALIZUJ_KOD.py": "4f71ff2e98d94166e27290b8f959a0a75fe2d98b01e2f115d67403dc1b0c19f9",
     "AUDYT_I_TESTY_RK_040_DEV2.py": "0f76412ca13aaf51709dbf123d87dfd7060a146ebe2f557b35081747400c7cd0",
@@ -3248,6 +3248,8 @@
     "TEST_DEV35_FINAL.py": "20959b20bd32a40d92d6b95860382e89085013f60c0c17abf86dfa643488a466",
     "TEST_DEV35_HF1.cjs": "f38e49d232ca19a070cf1ac29f905d5396a918415a590fc99407357c8aa3003e",
     "TEST_DEV35_HF1.py": "9e152846a953ec79526daaa0d0ac27e7dd7dfabc013664d21f553f895bf58b1d",
+    "TEST_DEV35_HF2.cjs": "2aa9eca66924404d7ad7cad85d99d82d34b282b5d6d14535fd4e223720973175",
+    "TEST_DEV35_HF2.py": "cdfd2a7bf43f15bf336b5f5d65d412cbd028536082d49209d0eb64dafa02147c",
     "TEST_DOCUMENT_HUB.py": "7e1407be02104713c80ef40b1712680ec511976516cbff2c8d76023db39c5c7d",
     "TEST_INBOX_FIX_0310.py": "6f10aad81de0a14fa7c8a1ebb8e99e5e01b9073e0ccaa23f128fce1f11c7d771",
     "TEST_INBOX_REVIEW.py": "0678d32fa0a3ac4d7115918a50b7ee432fccf5638656edcee8d99b6e1892f51e",
@@ -3306,14 +3308,14 @@
     "_rk_ux_patch_support.py": "dd971b491c040e42225ab0f5db90694ede0a1279b09976329c54cdaa13873feb",
     "aktualizacja-dev5.yml": "642671ee420b19207c5b301e63ad3aa0add33b8ccd423a24777e2cfeae554bf1",
     "app.py": "cb2fe23ccdcbe88ab876945ba284c21d36abbf66bc1e28334185cfdab7b9b635",
-    "assets/rk_app.js": "09c804ba71c23412cd1719567a1116dceaeba3db7bc9d5a20bff1bb436ea93ec",
+    "assets/rk_app.js": "afb870a99f31718d98708354df2b6dad4e76d8ead1c232e36acffce3d6a4bf21",
     "assets/rk_csrf.js": "0b3f3435237c880de0875202b79015c5c2dd20e676894568ed033bc457e1546f",
     "assets/rk_dev3_nav.js": "85c11dafdd573b724100e886b787312f39cd0e57ec17321569645efc05494212",
     "assets/rk_ux.js": "0f17741dee52dd60cb899a8edb84d60887518dfdd5ea2eed7c3eb2c229ede883",
     "assets/rk_ux6.js": "faf5b8d1f25be4b0f4f43d6a994008b16eb6efe227ac059eb8e8a978f1b71ad1",
     "assets/service-worker.js": "353f463841e87d041a1adec3da0b948ee42cd525a55e559f255f318cde6e9fe6",
     "data_guard.py": "95645049b5a70b716fecebb20fa1c4bf5baa5fac05bd273e4d023cc56ad235ad",
-    "desktop.py": "bdeb60089d4a9b83384d1b336ceb206e3da631f0c00f2e85b8d3198830a9a7ad",
+    "desktop.py": "97180966c145c35e651f48e4c8abea0eda61ad4eba410c47691da159d15c8b2e",
     "http_backups.py": "1f78b022fca619a9608e5b98f421d7ff534ffeb086680abbe7db29277338f7a8",
     "install_desktop.py": "f2203b7e6f8ed92097908936c9a9f8ebc0f90b4085ac0e975fd8cad6891e996e",
     "main.yml": "f5a20cd6e22748a5fee1b3bad10bede4b5f3486e2c16fd127819365b49b279e1",
@@ -6939,5 +6941,29 @@
     }
   ],
   "dev35_hf1_changed_scopes": [],
-  "dev35_hf1_scope": "RK351–RK353; wszystkie 95 SQL i ich funkcje pozostają identyczne w AST; nieznane ostrzeżenia pozostają otwarte"
+  "dev35_hf1_scope": "RK351–RK353; wszystkie 95 SQL i ich funkcje pozostają identyczne w AST; nieznane ostrzeżenia pozostają otwarte",
+  "dev35_hf2_base_commit": "ea30c7b7ababa3262add425eb2fc0cac3e362303",
+  "dev35_hf2_scope": "RK354, RK356; desktop load-finished compatibility; SQL approvals and all SQL-containing sources unchanged; RK355 requires interactive verification.",
+  "dev35_hf2_dependency_changes": {
+    ".github/workflows/aktualizacja-dev5.yml": {
+      "before": "2888e2afb96c821554c25054fee9f5efdbd8082b866b1973b7a55e44164059bf",
+      "after": "6da546edb07d5c71462ad9d2f2d1644ca6f9abd314391d7e0296537e2dc40880"
+    },
+    "TEST_DEV35_HF2.cjs": {
+      "before": null,
+      "after": "2aa9eca66924404d7ad7cad85d99d82d34b282b5d6d14535fd4e223720973175"
+    },
+    "TEST_DEV35_HF2.py": {
+      "before": null,
+      "after": "cdfd2a7bf43f15bf336b5f5d65d412cbd028536082d49209d0eb64dafa02147c"
+    },
+    "assets/rk_app.js": {
+      "before": "09c804ba71c23412cd1719567a1116dceaeba3db7bc9d5a20bff1bb436ea93ec",
+      "after": "afb870a99f31718d98708354df2b6dad4e76d8ead1c232e36acffce3d6a4bf21"
+    },
+    "desktop.py": {
+      "before": "bdeb60089d4a9b83384d1b336ceb206e3da631f0c00f2e85b8d3198830a9a7ad",
+      "after": "97180966c145c35e651f48e4c8abea0eda61ad4eba410c47691da159d15c8b2e"
+    }
+  }
 }

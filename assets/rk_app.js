@@ -110,12 +110,32 @@
   const nativeDirty = new Set();
   let nativeSubmitPending = false;
   let nativeNavigation = null;
+  // Download-only POST forms do not edit persistent office records. Keep the
+  // native browser download flow and never acknowledge or clear other edits.
+  function downloadPostPath(form) {
+    if (!form || String(form.method).toLowerCase() !== 'post' ||
+        !window.location?.origin ||
+        (form.target && String(form.target).toLowerCase() !== '_self')) return '';
+    // HTMLFormElement.action is already an absolute, resolved URL.
+    const origin = window.location.origin;
+    for (const route of ['/backup/encrypted','/backup/snapshot/download']) {
+      if (form.action === origin + route) return route;
+    }
+    return '';
+  }
+  function isDownloadSubmit(e, form) {
+    return !!downloadPostPath(form) &&
+      !['formaction','formmethod','formtarget'].some(name => e.submitter?.hasAttribute?.(name));
+  }
   function noteNativeEdit(e) {
     const field = e.target;
     const form = field?.form;
     if (!form || String(form.method).toLowerCase() !== 'post' ||
         form.matches('form[data-autosave="1"]') || field.disabled ||
         ['hidden','submit','button','reset','image'].includes(field.type)) return;
+    // Passwords supplied only for a snapshot download are not persisted.
+    if (downloadPostPath(form) === '/backup/snapshot/download' &&
+        field.type === 'password' && ['passphrase','passphrase_confirm'].includes(field.name)) return;
     nativeDirty.add(form);
     // Any new edit invalidates the one-shot navigation exemption.
     nativeNavigation = null;
@@ -126,6 +146,10 @@
     const form = e.target;
     if (e.defaultPrevented || !form || form.matches?.('form[data-autosave="1"]') ||
         String(form.method).toLowerCase() === 'get') return;
+    if (isDownloadSubmit(e, form)) {
+      nativeNavigation=null;
+      return;
+    }
     nativeSubmitPending=true;
     // Permit only the expected navigation of this very form, not the loss
     // of other forms. Do not clear nativeDirty or claim an ACK.
