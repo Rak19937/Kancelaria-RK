@@ -2075,15 +2075,15 @@ class CasesHTTPMixin:
             data['title']=(data.get('title') or 'Zaimportowana sprawa')+' — import'; data['created_by']=a; data['updated_by']=a; data['closed_edit_unlocked']=0
             # Id użytkownika prowadzącego jest lokalny dla danej instalacji — nie przenosimy go między komputerami.
             if 'lead_user_id' in data: data['lead_user_id']=None
-            names=list(data); cur=con.execute(f"INSERT INTO cases({','.join(names)}) VALUES({','.join('?' for _ in names)})",[data[x] for x in names]); cid=cur.lastrowid
+            from rk_core.sql_identifiers import insert_record, table_columns; cur=insert_record(con,'cases',data,allowed_tables={'cases'},allowed_columns=cols); cid=cur.lastrowid
             if tables.get('tags'): set_case_tags(con,cid,','.join(tables['tags']))
             def ins_rows(table,rows,excluded=()):
-                actual={x['name'] for x in con.execute(f'PRAGMA table_info({table})')}
+                allowed_tables={'parties','events','process_events','tasks','case_notes','case_external_signatures','case_checklist_items','case_claims'}; actual=table_columns(con,table,allowed_tables=allowed_tables)
                 for rr in rows or []:
                     d={k:v for k,v in rr.items() if k in actual and k not in {'id','case_id','created_at'}|set(excluded)}; d['case_id']=cid
                     if 'created_by' in actual: d['created_by']=a
                     if 'updated_by' in actual: d['updated_by']=a
-                    ns=list(d); con.execute(f"INSERT INTO {table}({','.join(ns)}) VALUES({','.join('?' for _ in ns)})",[d[x] for x in ns])
+                    insert_record(con,table,d,allowed_tables=allowed_tables,allowed_columns=actual)
             ins_rows('parties',tables.get('parties',[]),('entity_id',)); ins_rows('events',tables.get('events',[])); ins_rows('process_events',tables.get('process_events',[]),('document_id',)); ins_rows('tasks',tables.get('tasks',[]),('assigned_user_id',)); ins_rows('case_notes',tables.get('notes',[]),('author',)); ins_rows('case_external_signatures',tables.get('external_signatures',[])); ins_rows('case_checklist_items',tables.get('checklist',[]),('template_id',))
             # structured entities: reuse by PESEL/NIP/KRS, otherwise display name
             for ce in tables.get('case_entities',[]):

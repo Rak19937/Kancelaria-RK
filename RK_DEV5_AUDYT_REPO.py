@@ -17,6 +17,7 @@ import subprocess
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+from rk_sql_audit import inspect_sql, load_reviews
 
 EXCLUDED={'.git','.venv','venv','build','dist','__pycache__','.pytest_cache','.mypy_cache'}
 SENSITIVE_SUFFIXES={'.sqlite','.sqlite3','.sqlite3-wal','.sqlite3-shm','.pfx','.p12','.pem','.key'}
@@ -31,8 +32,6 @@ FINDINGS=(
      'Niezabezpieczone tworzenie tymczasowej nazwy pliku.'),
     ('BROAD_EXCEPT_PASS','medium',re.compile(r'except\s+(?:Exception|BaseException)\s*:\s*(?:pass\b|return\s+None\b)'),
      'Wyjatek pominiety bez diagnostyki — mozliwy ukryty blad.'),
-    ('SQL_DYNAMIC','medium',re.compile(r'(?i)(?:SELECT|INSERT|UPDATE|DELETE|DROP|ALTER)\b[^\n]{0,180}(?:\{[^}]+\}|\.format\s*\()'),
-     'SQL budowany dynamicznie — potwierdz, ze identyfikatory sa biale-listowane.'),
 )
 
 
@@ -63,6 +62,7 @@ def run(root:Path, out:Path|None=None):
     py=sorted((f for f in files if f.suffix.lower() in ('.py','.pyw')),
               key=lambda p:p.as_posix())
     findings=[];parsed=0;source_lines=0
+    sql_reviews=load_reviews(root);sql_reviewed=[]
     for f in py:
         rel=f.relative_to(root)
         try:s=f.read_text('utf-8')
@@ -96,6 +96,11 @@ def run(root:Path, out:Path|None=None):
             for i,line in enumerate(lines,1):
                 if regex.search(line) and not line.lstrip().startswith('#'):
                     _f(findings,code,sev,rel,i,line.strip(),note)
+        pending, accepted = inspect_sql(tree,s,rel,sql_reviews)
+        for site in pending:
+            _f(findings,'SQL_DYNAMIC','medium',rel,site['line'], 'Dynamiczny argument SQL; AST '+site['fingerprint'][:16], 'Sprawdź pochodzenie SQL i parametrów; nie jest to dowód podatności.')
+            findings[-1].update(sql_start=site['sql_start'],sql_end=site['sql_end'],column=site['column'],fingerprint=site['fingerprint'])
+        sql_reviewed.extend(dict(site,file=rel.as_posix()) for site in accepted)
         # Dangerously broad excepts are warnings only; many recovery sections
         # properly re-raise and must not be treated as vulnerabilities by regex.
         for node in ast.walk(tree):
@@ -153,6 +158,9 @@ def run(root:Path, out:Path|None=None):
             ],
             'counts':dict(Counter(x['severity'] for x in findings)),
             'by_code':dict(by_code),
+            'sql_reviewed_count':len(sql_reviewed),
+            'sql_reviewed':sql_reviewed,
+            'sql_unreviewed_count':by_code.get('SQL_DYNAMIC',0),
             'critical_count':sum(x['severity']=='critical' for x in findings),
             'findings':findings[:2000],
             'truncated_findings':max(0,len(findings)-2000)}
@@ -170,6 +178,7 @@ if __name__=='__main__':
     report=run(a.root,a.out)
     print(f"Przeskanowano plikow: {report['files_checked']}; Python: {report['python_files']}; ",
           f"skladnia OK: {report['python_syntax_valid']}; krytyczne: {report['critical_count']};",
-          f"ostrzezenia: {len(report['findings'])-report['critical_count']}")
+          f"ostrzezenia: {sum(report['counts'].values())-report['critical_count']}")
+    print(f"SQL do przeglądu: {report['sql_unreviewed_count']}; SQL zaakceptowane z rejestru: {report['sql_reviewed_count']}")
     print(f"Raport: {a.out}")
     if report['critical_count']:raise SystemExit(1)

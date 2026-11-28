@@ -1941,9 +1941,9 @@ def restore_from_trash(con: sqlite3.Connection, trash_id: int, author: str) -> t
     # Jeśli stary id jest już zajęty, SQLite nada nowy.
     if 'id' in data and con.execute(f"SELECT 1 FROM {table} WHERE id=?",(data['id'],)).fetchone():
         data.pop('id',None)
-    names=list(data)
-    vals=[data[k] for k in names]
-    ph=','.join('?' for _ in names)
+    from rk_core.sql_identifiers import insert_record
+    # Kolumny zgodne z docelowym schematem, wartości wiązane.
+    allowed_tables={item[0] for item in TRASH_TABLES.values()}
     if tr['entity_type']=='document':
         from rk_core.snapshot_consistency import sha256_file
         for item in [payload,*payload.get('_rk_versions',[])]:
@@ -1952,7 +1952,7 @@ def restore_from_trash(con: sqlite3.Connection, trash_id: int, author: str) -> t
             folder=(FILES_DIR/f"sprawa_{payload['case_id']}").resolve(); path=folder/name
             if path.is_symlink() or folder not in path.resolve().parents or not path.is_file() or (item.get('file_hash') and sha256_file(path)!=item['file_hash']):
                 raise RuntimeError('Brak lub uszkodzony plik dokumentu w koszu.')
-    restored=con.execute(f"INSERT INTO {table}({','.join(names)}) VALUES({ph})",vals).lastrowid
+    restored=insert_record(con,table,data,allowed_tables=allowed_tables,allowed_columns=cols).lastrowid
     if tr['entity_type']=='document':
         version_cols=('version_no','stored_name','original_name','file_hash','title','description','created_by','created_at')
         for v in payload.get('_rk_versions',[]):
