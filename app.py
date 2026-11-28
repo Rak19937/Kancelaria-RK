@@ -75,6 +75,7 @@ from rk_dev4_core import ensure_dev4_schema, action_log, vault_file_path
 from rk_dev3_core import ensure_dev3_schema, encrypt_vault, decrypt_vault, MAGIC as VAULT_MAGIC
 from rk_paths import resolve_runtime_paths, installed_data_dir
 from rk_core.schema import initialize_database
+from rk_core.failure_diagnostics import report_failure
 from rk_core.schema_version import SCHEMA_VERSION as CURRENT_SCHEMA_VERSION
 from rk_core.sync_atomic import pending_sync_journal
 from rk_core.request_security import csrf_for_session, csrf_valid, csrf_html, same_origin_request
@@ -731,8 +732,8 @@ def log_event(message: str, level: str = "INFO") -> None:
             except OSError: pass
         with ERROR_LOG.open('a', encoding='utf-8') as f:
             f.write(f"[{datetime.now().isoformat(timespec='seconds')}] {level}: {message}\n")
-    except Exception:
-        pass
+    except Exception as exc:
+        report_failure('app.event_log', exc)
 
 
 def sqlite_integrity(path: Path) -> tuple[bool, str]:
@@ -1495,6 +1496,7 @@ def schedule_data_snapshot_restore(raw: bytes, source: str='snapshot', cloud_ver
     except Exception as exc:return False,str(exc)
     if PENDING_RESTORE_MARKER.exists():
         return False,'Przywrócenie jest już zaplanowane. Uruchom program ponownie.'
+    staging_started=False
     try:
         if len(raw)>512*1024*1024: return False,'Archiwum snapshotu przekracza limit 512 MB.'
         z=zipfile.ZipFile(io.BytesIO(raw),'r')
@@ -1514,6 +1516,9 @@ def schedule_data_snapshot_restore(raw: bytes, source: str='snapshot', cloud_ver
             return False,f'Snapshot korzysta z nowszego schematu ({source_schema}) niż ta aplikacja ({SCHEMA_VERSION}). Najpierw zaktualizuj RK KANCELARIA.'
         PENDING_RESTORE_DIR.mkdir(parents=True,exist_ok=True)
         tmp=PENDING_RESTORE_DB.with_suffix('.sqlite3.tmp')
+        if PENDING_RESTORE_DB.exists() or tmp.exists() or any(folder.exists() and (not folder.is_dir() or any(folder.iterdir())) for folder in (PENDING_IMPORT_DOCS,PENDING_IMPORT_DRAFTS)):
+            return False,'Pozostały pliki wcześniejszego przygotowania. Zachowano je do ręcznej weryfikacji.'
+        staging_started=True
         atomic_write_bytes(tmp,z.read('sprawnik.sqlite3'))
         ok,why=sqlite_integrity(tmp)
         if not ok:
@@ -1558,10 +1563,19 @@ def schedule_data_snapshot_restore(raw: bytes, source: str='snapshot', cloud_ver
         return True,'Snapshot został zweryfikowany. Przełączenie bazy, dokumentów i projektów nastąpi po ponownym uruchomieniu RK KANCELARIA.'
     except Exception as exc:
         log_event(f'Planowanie snapshot restore: {exc}','ERROR')
-        try: PENDING_RESTORE_DB.unlink(missing_ok=True)
-        except Exception: pass
-        shutil.rmtree(PENDING_IMPORT_DOCS,ignore_errors=True); shutil.rmtree(PENDING_IMPORT_DRAFTS,ignore_errors=True)
-        return False,str(exc)
+        # A published marker is evidence of a scheduled operation. Never delete its data.
+        if PENDING_RESTORE_MARKER.exists():
+            report_failure('snapshot.marker_published', exc)
+            return False,'Stan planowania niepewny. Zachowano znacznik i pliki; sprawdź odzyskiwanie przed restartem.'
+        if not staging_started: return False,str(exc)
+        failed=False
+        for candidate in (PENDING_RESTORE_DB,PENDING_RESTORE_DB.with_suffix('.sqlite3.tmp'),PENDING_IMPORT_DOCS,PENDING_IMPORT_DRAFTS):
+            try:
+                if candidate.is_dir() and not candidate.is_symlink(): shutil.rmtree(candidate)
+                else: candidate.unlink(missing_ok=True)
+            except OSError as cleanup_error:
+                failed=True; report_failure('snapshot.cleanup',cleanup_error)
+        return False,str(exc)+(' — nie udało się usunąć wszystkich plików przygotowania; wymagane sprawdzenie.' if failed else '')
 
 def immutable_audit(con: sqlite3.Connection, case_id: int | None, entity_type: str, entity_id: int | None,
                     action: str, description: str, author: str) -> None:
@@ -1760,7 +1774,9 @@ def backup_secret_standalone() -> str:
     if env: return env
     if os.name=='nt' and BACKUP_KEY_FILE.is_file():
         try: return _dpapi_unprotect(BACKUP_KEY_FILE.read_bytes()).decode('utf-8')
-        except Exception: return ''
+        except Exception as exc:
+            report_failure('backup.standalone_key',exc)
+            return ''
     return ''
 
 
@@ -1770,31 +1786,55 @@ def backup_secret(con: sqlite3.Connection) -> str:
     blob=settings_get(con,'backup_key_dpapi','')
     if blob and os.name=='nt':
         try:
-            protected=base64.b64decode(blob)
-            # Kopia DPAPI poza samą bazą pozwala odszyfrować backup także wtedy,
-            # gdy aktywna baza ulegnie uszkodzeniu. Plik jest związany z kontem Windows.
-            try:
-                if not BACKUP_KEY_FILE.exists(): atomic_write_bytes(BACKUP_KEY_FILE,protected)
-            except Exception: pass
-            return _dpapi_unprotect(protected).decode('utf-8')
-        except Exception: return backup_secret_standalone()
-    return backup_secret_standalone()
+            protected=base64.b64decode(blob,validate=True)
+            secret=_dpapi_unprotect(protected).decode('utf-8')
+            if not secret: raise ValueError('DPAPI zwróciło pusty klucz')
+            verifier=settings_get(con,'backup_key_verifier','')
+            if verifier and not hmac.compare_digest(verifier,hashlib.sha256(('RK-KANCELARIA:'+secret).encode()).hexdigest()):
+                raise ValueError('Niezgodny weryfikator klucza')
+            # The database is authoritative when readable. Repair missing OR stale sidecar.
+            if not BACKUP_KEY_FILE.is_file() or BACKUP_KEY_FILE.read_bytes()!=protected:
+                atomic_write_bytes(BACKUP_KEY_FILE,protected)
+            if BACKUP_KEY_FILE.read_bytes()!=protected:
+                raise OSError('Nie potwierdzono kopii DPAPI')
+            return secret
+        except Exception as exc:
+            report_failure('backup.key_read_or_repair',exc)
+            log_event('Klucz backupu lub jego kopia DPAPI nie są dostępne/spójne.','ERROR')
+            return ''
+    secret=backup_secret_standalone()
+    verifier=settings_get(con,'backup_key_verifier','')
+    if secret and verifier and not hmac.compare_digest(verifier,hashlib.sha256(('RK-KANCELARIA:'+secret).encode()).hexdigest()):
+        report_failure('backup.standalone_mismatch',ValueError())
+        return ''
+    return secret
 
 
 def save_backup_secret(con: sqlite3.Connection, secret: str) -> bool:
     secret=(secret or '').strip()
     if not secret: return False
-    verifier=hashlib.sha256(('RK-KANCELARIA:'+secret).encode()).hexdigest()
-    settings_set(con,'backup_key_verifier',verifier)
-    if os.name=='nt':
-        protected=_dpapi_protect(secret.encode('utf-8'))
-        if not protected: return False
-        settings_set(con,'backup_key_dpapi',base64.b64encode(protected).decode())
-        try: atomic_write_bytes(BACKUP_KEY_FILE,protected)
-        except Exception: pass
+    env=os.getenv('RK_BACKUP_KEY','').strip()
+    if env:
+        if not hmac.compare_digest(env.encode('utf-8'),secret.encode('utf-8')): return False
+        settings_set(con,'backup_key_verifier',hashlib.sha256(('RK-KANCELARIA:'+secret).encode()).hexdigest())
         return True
-    # Na serwerach Unix klucz powinien być dostarczony przez RK_BACKUP_KEY.
-    return bool(os.getenv('RK_BACKUP_KEY','').strip())
+    if os.name!='nt': return False
+    protected=_dpapi_protect(secret.encode('utf-8'))
+    if not protected or _dpapi_unprotect(protected)!=secret.encode('utf-8'): return False
+    # Preserve one prior DPAPI-protected recovery key before replacement. The
+    # previous DB blob, if present, is authoritative; never write a plaintext key.
+    old_blob=settings_get(con,'backup_key_dpapi','')
+    previous=base64.b64decode(old_blob,validate=True) if old_blob else (BACKUP_KEY_FILE.read_bytes() if BACKUP_KEY_FILE.is_file() else b'')
+    if previous and previous!=protected:
+        previous_path=BACKUP_KEY_FILE.with_name(BACKUP_KEY_FILE.name+'.previous')
+        atomic_write_bytes(previous_path,previous)
+        if previous_path.read_bytes()!=previous: raise OSError('Nie potwierdzono poprzedniej kopii DPAPI')
+    # Verify the durable file before changing settings; a failed write cannot report success.
+    atomic_write_bytes(BACKUP_KEY_FILE,protected)
+    if BACKUP_KEY_FILE.read_bytes()!=protected: raise OSError('Nie potwierdzono kopii DPAPI')
+    settings_set(con,'backup_key_dpapi',base64.b64encode(protected).decode())
+    settings_set(con,'backup_key_verifier',hashlib.sha256(('RK-KANCELARIA:'+secret).encode()).hexdigest())
+    return True
 
 
 def encrypted_blob(data: bytes, secret: str) -> bytes:
@@ -2293,7 +2333,7 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
             return super().handle_one_request()
         finally:
             try: log_slow_request(getattr(self,'path','(brak ścieżki)'),time.perf_counter()-started)
-            except Exception: pass
+            except Exception as exc: report_failure('http.slow_request',exc)
 
     def about_page(self):
         body = (
@@ -2353,8 +2393,9 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
         self.end_headers();self.wfile.write(data)
 
     def redirect(self, url: str):
-        if getattr(self, '_autosave_mode', False) or self.headers.get('X-Sprawnik-Autosave') == '1':
-            self.send_response(204); self.end_headers(); return
+        if getattr(self,'_autosave_mode',False) and getattr(self,'_rk_autosave_committed',False):
+            self._rk_autosave_committed=False
+            self.send_response(204); self.send_header('X-RK-Autosave-Ack','1'); self.send_header('Cache-Control','no-store'); self.end_headers(); return
         self.send_response(303); self.send_header("Location", url); self.end_headers()
 
     def send_no_content(self):
@@ -2671,6 +2712,7 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
             self.send_html(layout("Nie udało się wykonać operacji", f'<div class="card friendly-error"><div class="friendly-error-icon">!</div><h1>Coś poszło nie tak</h1><p>Nie udało się otworzyć tej części programu. Twoje zapisane dane nie zostały usunięte.</p><p><a class="btn primary" href="/">Wróć do pulpitu</a></p><details><summary>Pokaż szczegóły techniczne</summary><pre>{esc(str(e))}</pre><div class="small muted">Log: {esc(str(ERROR_LOG))}</div></details></div>'), 500)
 
     def do_POST(self):
+        self._autosave_mode=False; self._rk_autosave_committed=False
         _REQUEST_CONTEXT.remote_addr = self.client_address[0] if self.client_address else ''
         _REQUEST_CONTEXT.signature_cache = {}
         u = urlparse(self.path); path = u.path
@@ -3300,9 +3342,30 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
         if not self.require_admin(): return
         s1=f.get('secret','') or ''; s2=f.get('secret2','') or ''
         if len(s1)<12 or s1!=s2: return self.security_page('Klucz musi mieć co najmniej 12 znaków, a oba pola muszą być identyczne.')
-        with db() as con:
-            ok=save_backup_secret(con,s1); immutable_audit(con,None,'security',None,'Zmieniono klucz szyfrowania backupów','DPAPI/zmienna środowiskowa',self.current_author(f))
-        return self.security_page('Klucz zapisano bezpiecznie.' if ok else 'Nie udało się zapisać klucza automatycznie. Na Linux/macOS ustaw RK_BACKUP_KEY w środowisku serwera.')
+        captured=False; previous_sidecar=None
+        try:
+            if os.name=='nt' and not os.getenv('RK_BACKUP_KEY','').strip():
+                previous_sidecar=BACKUP_KEY_FILE.read_bytes() if BACKUP_KEY_FILE.is_file() else None
+                captured=True
+            with db() as con:
+                ok=save_backup_secret(con,s1)
+                if ok: immutable_audit(con,None,'security',None,'Zmieniono klucz szyfrowania backupów','DPAPI/zmienna środowiskowa',self.current_author(f))
+        except Exception as exc:
+            report_failure('backup.key_update',exc)
+            # A commit failure can leave a new DPAPI file but the old DB value.
+            # Restore DB-authoritative state where possible; never claim success.
+            try:
+                if captured:
+                    with db() as con:
+                        if settings_get(con,'backup_key_dpapi',''): backup_secret(con)
+                        elif previous_sidecar is not None: atomic_write_bytes(BACKUP_KEY_FILE,previous_sidecar)
+                        else: BACKUP_KEY_FILE.unlink(missing_ok=True)
+            except Exception as repair_error:
+                report_failure('backup.key_reconcile',repair_error)
+            return self.security_page('Nie potwierdzono zapisu klucza. Zachowaj poprzednie i nowe hasło; sprawdź kopię odzyskiwania.')
+        if ok and os.getenv('RK_BACKUP_KEY','').strip():
+            return self.security_page('Potwierdzono klucz środowiskowy. Hasło pozostaje w konfiguracji serwera.')
+        return self.security_page('Klucz zapisano bezpiecznie.' if ok else 'Nie zapisano klucza. Sprawdź DPAPI lub zgodność z RK_BACKUP_KEY.')
 
 
 

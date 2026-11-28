@@ -3,6 +3,8 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 from rk_core.helpers import esc
+from rk_core.failure_diagnostics import report_failure
+from rk_core.memory_backup import sqlite_snapshot_bytes
 from urllib.parse import quote
 import io
 import json
@@ -86,7 +88,9 @@ class BackupsHTTPMixin:
         if ok:
             try:
                 with db() as con: immutable_audit(con,None,'backup',None,'Zaplanowano przywrócenie backupu',p.name,self.current_author(f))
-            except Exception: pass
+            except Exception as exc:
+                report_failure('backup.restore',exc)
+                msg+=' UWAGA: operacja została zaplanowana, ale zapis audytu nie powiódł się.'
         return self.backups_page(msg)
 
 
@@ -177,7 +181,9 @@ class BackupsHTTPMixin:
         when,path=create_shutdown_backup(retention=30)
         try:
             with db() as con: immutable_audit(con,None,'backup',None,'Wykonano ręczny backup',str(path),self.current_author(f))
-        except Exception: pass
+        except Exception as exc:
+            report_failure('backup.manual',exc)
+            return self.recovery_page(f'Backup wykonany: {when} · {path} — UWAGA: zapis audytu nie powiódł się.')
         return self.recovery_page(f'Backup wykonany: {when} · {path}')
 
 
@@ -238,7 +244,9 @@ class BackupsHTTPMixin:
         if ok:
             try:
                 with db() as con: immutable_audit(con,None,'snapshot',None,'Zaplanowano przywrócenie pełnego snapshotu',uploaded[0] or 'snapshot',self.current_author(f))
-            except Exception: pass
+            except Exception as exc:
+                report_failure('backup.snapshot_restore',exc)
+                msg+=' UWAGA: operacja została zaplanowana, ale zapis audytu nie powiódł się.'
         return self.recovery_page(msg)
 
 
@@ -380,14 +388,11 @@ class BackupsHTTPMixin:
         if not self.require_admin(): return
         with db() as con: secret=backup_secret(con)
         if not secret: return self.security_page('Najpierw ustaw klucz szyfrowania backupów.')
-        tmp=DATA_DIR/f'.backup_{uuid.uuid4().hex}.sqlite3'
-        try:
-            _sqlite_backup(DB_PATH,tmp); raw=tmp.read_bytes(); data=encrypted_blob(raw,secret); name=f"rk_kancelaria_{datetime.now().strftime('%Y%m%d_%H%M%S')}.sqlite3.rkenc"
-            with db() as con: immutable_audit(con,None,'backup',None,'Pobrano zaszyfrowany backup',name,self.current_author(f))
-            self.send_response(200); self.send_header('Content-Type','application/octet-stream'); self.send_header('Content-Disposition',f'attachment; filename="{name}"'); self.send_header('Content-Length',str(len(data))); self.end_headers(); self.wfile.write(data)
-        finally:
-            try: tmp.unlink(missing_ok=True)
-            except Exception: pass
+        # No plaintext staging file on disk, including on encryption failure.
+        raw=sqlite_snapshot_bytes(DB_PATH)
+        data=encrypted_blob(raw,secret); name=f"rk_kancelaria_{datetime.now().strftime('%Y%m%d_%H%M%S')}.sqlite3.rkenc"
+        with db() as con: immutable_audit(con,None,'backup',None,'Pobrano zaszyfrowany backup',name,self.current_author(f))
+        self.send_response(200); self.send_header('Content-Type','application/octet-stream'); self.send_header('Content-Disposition',f'attachment; filename="{name}"'); self.send_header('Content-Length',str(len(data))); self.end_headers(); self.wfile.write(data)
 
 
     def backup(self):

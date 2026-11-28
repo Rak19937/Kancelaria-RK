@@ -11,7 +11,7 @@ class IntegratorTests(unittest.TestCase):
         for stmt in fun.body:
             if (isinstance(stmt,ast.Assign) and len(stmt.targets)==1 and isinstance(stmt.targets[0],ast.Name)):
                 try:variables[stmt.targets[0].id]=ast.literal_eval(stmt.value)
-                except Exception:pass
+                except (ValueError,TypeError,SyntaxError): pass  # non-literal fixture assignment
             if isinstance(stmt,ast.Assign) and isinstance(stmt.value,ast.Call) and isinstance(stmt.value.func,ast.Name) and stmt.value.func.id=='once':
                 arg=stmt.value.args[1]
                 if isinstance(arg,ast.Name):old=variables[arg.id]

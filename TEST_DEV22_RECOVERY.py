@@ -195,7 +195,8 @@ def child():
     else:raise AssertionError('Plaintext accepted without consent')
     encpath=app.DATA_DIR/'test.zip.rkenc';encpath.write_bytes(app.encrypted_blob(raw,'synthetic-password'))
     try:app.offline_restore_snapshot(encpath,'wrong')
-    except Exception:pass
+    except ValueError as exc:
+        assert 'Niepoprawne hasło lub naruszona integralność kopii RKENC1' in str(exc),str(exc)
     else:raise AssertionError('Wrong password accepted')
     assert not app.PENDING_RESTORE_MARKER.exists()
     assert app.offline_restore_snapshot(encpath,'synthetic-password')

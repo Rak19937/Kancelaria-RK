@@ -2,6 +2,7 @@
 from __future__ import annotations
 import sqlite3
 from contextlib import contextmanager
+from rk_core.failure_diagnostics import report_failure
 
 @contextmanager
 def db_connection(db_path, data_dir):
@@ -18,13 +19,22 @@ def db_connection(db_path, data_dir):
         con.execute("PRAGMA mmap_size = 134217728")
         yield con
         con.commit()
-    except Exception:
+    except BaseException as original:
         try: con.rollback()
-        except Exception: pass
-        raise
-    finally:
+        except Exception as rollback_error:
+            report_failure('sqlite.rollback',rollback_error)
+            original.add_note('SQLite rollback failed; see technical diagnostics.')
         try: con.close()
-        except Exception: pass
+        except Exception as close_error:
+            report_failure('sqlite.close_after_failure',close_error)
+            original.add_note('SQLite close failed; see technical diagnostics.')
+        raise
+    else:
+        try: con.close()
+        except Exception as close_error:
+            report_failure('sqlite.close_after_commit',close_error)
+            # Do not falsely tell a caller that a committed transaction was rolled back.
+            raise RuntimeError('Transakcja zatwierdzona, ale nie zamknięto połączenia SQLite.') from close_error
 
 
 class MigrationConnection(sqlite3.Connection):

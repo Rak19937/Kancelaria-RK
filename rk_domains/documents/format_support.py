@@ -11,6 +11,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from email.parser import BytesParser
 from email.policy import default as email_policy
+from rk_core.failure_diagnostics import report_failure
 
 MAX_XML = 8 * 1024 * 1024
 MAX_OUTPUT = 350_000
@@ -54,6 +55,8 @@ def extract_extra_text(filename: str, data: bytes) -> tuple[str,int,str,str]:
             if part.get_content_type() != 'text/plain' or part.get_content_disposition()=='attachment':
                 continue
             try:chunks.append(str(part.get_content()))
-            except Exception:pass
+            except Exception as exc:
+                report_failure('eml.part_decode',exc)
+                chunks.append('[Nie odczytano fragmentu wiadomości]')
         return '\n'.join(chunks)[:MAX_OUTPUT],0,'tekst_fragment',''
     return '',0,'bez_odczytu_formatu',''

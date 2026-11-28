@@ -18,6 +18,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from rk_sql_audit import inspect_sql, load_reviews
+from rk_other_audit import executable_hit, apply_other_reviews
 
 EXCLUDED={'.git','.venv','venv','build','dist','__pycache__','.pytest_cache','.mypy_cache'}
 SENSITIVE_SUFFIXES={'.sqlite','.sqlite3','.sqlite3-wal','.sqlite3-shm','.pfx','.p12','.pem','.key'}
@@ -94,7 +95,7 @@ def run(root:Path, out:Path|None=None):
         for code,sev,regex,note in FINDINGS:
             lines=s.splitlines()
             for i,line in enumerate(lines,1):
-                if regex.search(line) and not line.lstrip().startswith('#'):
+                if regex.search(line) and not line.lstrip().startswith('#') and executable_hit(tree,code,i):
                     _f(findings,code,sev,rel,i,line.strip(),note)
         pending, accepted = inspect_sql(tree,s,rel,sql_reviews)
         for site in pending:
@@ -145,6 +146,7 @@ def run(root:Path, out:Path|None=None):
     if not (root/'RK_KANCELARIA_PORTABLE.spec').exists():
         _f(findings,'PORTABLE_SPEC_MISSING','critical','RK_KANCELARIA_PORTABLE.spec',
            detail='Brak pliku do budowy EXE')
+    findings,other_reviewed=apply_other_reviews(root,findings,sql_reviews)
     by_code=Counter(x['code'] for x in findings)
     report={'title':'RK KANCELARIA — repo-wide static audit',
             'generated_utc':datetime.now(timezone.utc).isoformat(),
@@ -158,6 +160,7 @@ def run(root:Path, out:Path|None=None):
             ],
             'counts':dict(Counter(x['severity'] for x in findings)),
             'by_code':dict(by_code),
+            'other_reviewed_count':len(other_reviewed),'other_reviewed':other_reviewed,
             'sql_reviewed_count':len(sql_reviewed),
             'sql_reviewed':sql_reviewed,
             'sql_unreviewed_count':by_code.get('SQL_DYNAMIC',0),

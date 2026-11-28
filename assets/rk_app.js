@@ -13,15 +13,16 @@
 
   const dirty = new Set();
   const state = new WeakMap();
+  let closeState = 'idle';
+  let closeGeneration = 0;
   function formState(form) {
     let s = state.get(form);
     if (!s) {
-      s = {timer: null, saving: false, pending: false};
+      s = {timer: null, revision: 0, flight: null, submitting: false};
       state.set(form, s);
     }
     return s;
   }
-
   function paramsFor(form) {
     const p = new URLSearchParams();
     new FormData(form).forEach((v, k) => {
@@ -30,78 +31,104 @@
     p.set('_autosave', '1');
     return p;
   }
-
-  async function saveForm(form) {
-    if (!form || !dirty.has(form)) return;
+  function saveForm(form) {
     const s = formState(form);
-    if (s.saving) {
-      s.pending = true;
-      return;
-    }
-    const required = [...form.querySelectorAll('[required]')];
-    if (required.some(x => !String(x.value || '').trim())) return;
-
-    s.saving = true;
-    s.pending = false;
-    try {
-      const r = await fetch(form.action, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-          'X-Sprawnik-Autosave': '1'
-        },
-        body: paramsFor(form).toString(),
-        credentials: 'same-origin',
-        cache: 'no-store',
-        keepalive: true
-      });
-      if (r.ok) {
-        dirty.delete(form);
-        status('Zapisano');
-      } else {
-        status('Błąd autosave');
+    if (s.flight) return s.flight;
+    if (!dirty.has(form)) return Promise.resolve(true);
+    clearTimeout(s.timer);
+    if (!form.checkValidity()) return Promise.resolve(false);
+    const revision = s.revision;
+    const body = paramsFor(form).toString();
+    const operation = async () => {
+      try {
+        const r = await fetch(form.action, {
+          method: 'POST', redirect: 'error',
+          headers: {'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'X-Sprawnik-Autosave': '1'},
+          body, credentials: 'same-origin', cache: 'no-store'
+        });
+        if (r.status !== 204 || r.headers.get('X-RK-Autosave-Ack') !== '1') {
+          status('Nie potwierdzono zapisu'); return false;
+        }
+        if (s.revision === revision) {dirty.delete(form); status('Zapisano');}
+        return true;
+      } catch (_) {status('Zmiany czekają na zapis'); return false;}
+      finally {
+        s.flight = null;
+        if (s.revision !== revision && dirty.has(form) && closeState !== 'pending' && !s.submitting) {
+          clearTimeout(s.timer); s.timer = setTimeout(() => saveForm(form), 350);
+        }
       }
-    } catch (_) {
-      status('Zmiany czekają na zapis');
-    } finally {
-      s.saving = false;
-      if (s.pending && dirty.has(form)) {
-        clearTimeout(s.timer);
-        s.timer = setTimeout(() => saveForm(form), 350);
-      }
-    }
+    };
+    // Defer execution until flight is assigned, even if fetch throws synchronously.
+    s.flight = Promise.resolve().then(operation);
+    return s.flight;
   }
-
   document.querySelectorAll('form[data-autosave="1"]').forEach(form => {
     const s = formState(form);
     const schedule = () => {
-      dirty.add(form);
-      clearTimeout(s.timer);
-      // 1.25 s redukuje lawinę zapisów podczas szybkiego pisania,
-      // ale nadal daje odczuwalnie natychmiastowy autosave.
-      s.timer = setTimeout(() => saveForm(form), 1250);
+      s.revision++; dirty.add(form); clearTimeout(s.timer);
+      if (closeState !== 'pending' && !s.submitting) s.timer = setTimeout(() => saveForm(form), 1250);
     };
-    form.addEventListener('input', e => {
-      if (e.target && e.target.type !== 'file') schedule();
-    }, {passive: true});
-    form.addEventListener('change', e => {
-      if (e.target && e.target.type !== 'file') schedule();
-    }, {passive: true});
-    form.addEventListener('submit', () => dirty.delete(form));
+    form.addEventListener('input', e => {if (e.target && e.target.type !== 'file') schedule();}, {passive:true});
+    form.addEventListener('change', e => {if (e.target && e.target.type !== 'file') schedule();}, {passive:true});
+    form.addEventListener('submit', e => {
+      clearTimeout(s.timer);
+      if (s.flight) {
+        e.preventDefault();
+        if (s.submitting) return;
+        s.submitting = true;
+        const button = e.submitter;
+        s.flight.then(() => {
+          s.submitting = false;
+          if (form.checkValidity()) {
+            try { if (button) form.requestSubmit(button); else form.requestSubmit(); } catch (_) { status('Nie wysłano formularza'); }
+          }
+        });
+        return;
+      }
+      dirty.delete(form);
+    });
   });
-
+  async function flushConfirmed(isCurrent = () => true) {
+    // No beacon here: one in-flight request per form, followed by its latest revision.
+    while (dirty.size && isCurrent()) {
+      const forms = [...dirty];
+      for (const form of forms) {
+        if (!isCurrent()) return false;
+        const s = formState(form); clearTimeout(s.timer);
+        if (s.submitting || !(await saveForm(form))) return false;
+      }
+    }
+    return isCurrent() && dirty.size === 0;
+  }
+  window.rkFlushAutosave = flushConfirmed;
+  window.rkPrepareClose = () => {
+    if (closeState === 'pending') return closeState;
+    closeState = 'pending';
+    const generation = ++closeGeneration;
+    const current = () => generation === closeGeneration;
+    flushConfirmed(current).then(ok => {if (current()) closeState = ok && dirty.size === 0 ? 'saved' : 'failed';}, () => {if (current()) closeState='failed';});
+    return closeState;
+  };
+  window.rkCancelClose = () => {
+    closeGeneration++; closeState = 'idle';
+    dirty.forEach(form => {const s = formState(form); clearTimeout(s.timer); s.timer = setTimeout(() => saveForm(form), 350);});
+  };
+  window.rkCloseStatus = () => closeState === 'saved' && dirty.size ? 'failed' : closeState;
   function flushDirtyWithBeacon() {
     dirty.forEach(form => {
+      const s = formState(form);
+      // Do not race an older in-flight request. Browser navigation is best effort.
+      if (s.flight || s.submitting || !form.checkValidity()) return;
       try {
-        const p = paramsFor(form);
-        navigator.sendBeacon(
-          form.action,
-          new Blob([p.toString()], {type: 'application/x-www-form-urlencoded;charset=UTF-8'})
-        );
-      } catch (_) {}
+        navigator.sendBeacon(form.action,new Blob([paramsFor(form).toString()],{type:'application/x-www-form-urlencoded;charset=UTF-8'}));
+      } catch (_) {status('Nie potwierdzono zapisu');}
     });
   }
-  window.rkFlushAutosave = flushDirtyWithBeacon;
+  window.addEventListener('beforeunload', e => {
+    if (!dirty.size) return;
+    e.preventDefault(); e.returnValue = '';
+  });
 
   document.addEventListener('keydown', e => {
     if (!e.ctrlKey || e.altKey || e.metaKey) return;

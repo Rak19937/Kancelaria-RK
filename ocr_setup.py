@@ -106,7 +106,7 @@ def download_model(lang: str) -> bool:
     except Exception as exc:
         print_line(f'BŁĄD pobierania modelu {lang}: {exc}')
         try: tmp.unlink(missing_ok=True)
-        except Exception: pass
+        except OSError as cleanup_error: print_line(f'Nie usunięto tymczasowego modelu: {type(cleanup_error).__name__}')
         return False
 
 

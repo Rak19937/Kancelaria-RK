@@ -439,6 +439,7 @@ class CasesHTTPMixin:
                 'witness_questions':'Pytania do świadków','settlement_position':'Stanowisko ugodowe','watchouts':'Czego pilnować',
             },compact_fields=set(fields)) if old else 'Utworzono strategię sprawy'
             audit(con,cid,'case_strategy',cid,'Zapisano strategię sprawy',changed,author)
+        self._rk_autosave_committed=True
         self.redirect(self._case_tab_url(cid,'strategy'))
 
 
@@ -1464,6 +1465,7 @@ class CasesHTTPMixin:
                       ', '.join(changes[0])+' → '+', '.join(changes[1]),author)
             if details:
                 audit(con,cid,'case',cid,'Edytowano dane sprawy',details,author)
+        self._rk_autosave_committed=True
         self.redirect(f'/case/{cid}')
 
 
@@ -1646,12 +1648,16 @@ class CasesHTTPMixin:
         author=self.current_author(f)
         with db() as con:
             row=con.execute("SELECT * FROM case_external_signatures WHERE id=?",(sid,)).fetchone()
+            if not row or not label or not signature:
+                if getattr(self,'_autosave_mode',False): return self.send_error(400)
+                return self.redirect(f"/case/{cid}" if cid else '/cases')
             if row:
                 cid=row['case_id']
                 if label and signature:
                     details=describe_changes(row,{'label':label,'signature':signature},{'label':'Nazwa pola','signature':'Sygnatura / numer'})
                     con.execute("UPDATE case_external_signatures SET label=?,signature=?,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",(label,signature,author,sid))
                     if details: audit(con,cid,'external_signature',sid,'Edytowano dodatkową sygnaturę',details,author)
+        self._rk_autosave_committed=True
         self.redirect(f"/case/{cid}" if cid else '/cases')
 
 
@@ -1732,6 +1738,7 @@ class CasesHTTPMixin:
         except ValueError: return self.redirect('/cases')
         rtype=f.get('relation_type','related'); rtype=rtype if rtype in RELATION_TYPES else 'related'; author=self.current_author(f)
         note=f.get('note','').strip()
+        updated=False
         if source and target and source!=target:
             with db() as con:
                 old=con.execute("SELECT * FROM case_relations WHERE id=?",(rid,)).fetchone()
@@ -1756,7 +1763,10 @@ class CasesHTTPMixin:
                         detail_lines.append(f"• Notatka: {_change_value(old['note'])} → {_change_value(note)}")
                     con.execute("UPDATE case_relations SET source_case_id=?,target_case_id=?,relation_type=?,note=?,updated_by=? WHERE id=?",(source,target,rtype,note,author,rid))
                     if detail_lines: audit(con,source,'relation',rid,'Edytowano powiązanie','\n'.join(detail_lines),author)
+                    updated=True
+        if not updated and getattr(self,'_autosave_mode',False): return self.send_error(409)
         target_url=(f.get('return_to','') or '').strip()
+        self._rk_autosave_committed=True
         self.redirect(target_url if target_url.startswith('/') else (f"/case/{source}?tab=relations" if source else '/cases'))
 
 
@@ -1794,6 +1804,7 @@ class CasesHTTPMixin:
             details=describe_changes(old,new,{'name':'Imię i nazwisko','role':'Rola','notes':'Notatka'},compact_fields={'notes'})
             con.execute("UPDATE parties SET name=?,role=?,notes=?,updated_by=? WHERE id=?",(new['name'],new['role'],new['notes'],a,pid))
             if details: audit(con,cid,'party',pid,'Edytowano uczestnika',details,a)
+        self._rk_autosave_committed=True
         self.redirect(f"/case/{cid}")
 
 
@@ -1822,6 +1833,7 @@ class CasesHTTPMixin:
             details=describe_changes(old,new,{'event_date':'Data','event_type':'Typ','title':'Tytuł','description':'Opis'},compact_fields={'description'})
             con.execute("UPDATE events SET event_date=?,event_type=?,title=?,description=?,updated_by=? WHERE id=?",(new['event_date'],new['event_type'],new['title'],new['description'],a,eid))
             if details: audit(con,cid,'event',eid,'Edytowano zdarzenie',details,a)
+        self._rk_autosave_committed=True
         self.redirect(f"/case/{cid}")
 
 

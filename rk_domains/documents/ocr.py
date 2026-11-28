@@ -101,7 +101,7 @@ def extract_document_text(filename: str, data: bytes, force_ocr: bool=False, *, 
         if ext in {'.txt','.md','.csv','.log','.rtf'}:
             for enc in ('utf-8','cp1250','latin-1'):
                 try: return (data.decode(enc),0,'tekst','')
-                except Exception: pass
+                except UnicodeDecodeError: continue
     except Exception:
         return ('',0,'blad_indeksowania',lang)
     return ('',0,'bez_odczytu_formatu','')

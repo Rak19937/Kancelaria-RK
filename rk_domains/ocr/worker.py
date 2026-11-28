@@ -11,6 +11,7 @@ from pathlib import Path
 import sqlite3
 import threading
 from rk_core.data_guard import data_guard
+from rk_core.failure_diagnostics import report_failure
 from rk_domains.inbox.analysis import analyze_letter
 
 _LOCK = threading.Lock()
@@ -219,7 +220,7 @@ def one_job(app):
         _finish(app,j,(extracted,used,status,language,hashlib.sha256(raw).hexdigest(),analysis))
     except Exception as exc:
         try: app.log_app_exception('/ocr/worker',exc)
-        except Exception: pass
+        except Exception as log_error: report_failure('ocr.job_log',log_error)
         _finish(app,j,error=exc)
     return True
 
@@ -227,20 +228,24 @@ def one_job(app):
 def _loop(app):
     global _WORKER
     try:
-        with data_guard(),app.db() as con:
-            recover_jobs(con)
+        needs_recovery=True
         while not _STOP.is_set():
-            try:
-                if one_job(app):
-                    continue
-            except Exception as exc:
-                try:app.log_app_exception('/ocr/scheduler',exc)
-                except Exception:pass
-                # Recover a claimed job after transient DB failure, without hot looping.
-                if _STOP.wait(2):break
+            if needs_recovery:
                 try:
-                    with data_guard(),app.db() as con:recover_jobs(con)
-                except Exception:pass
+                    with data_guard(),app.db() as con: recover_jobs(con)
+                except Exception as exc:
+                    report_failure('ocr.recover_jobs',exc)
+                    if _STOP.wait(2): break
+                    continue
+                needs_recovery=False
+            try:
+                if one_job(app): continue
+            except Exception as exc:
+                needs_recovery=True
+                try:app.log_app_exception('/ocr/scheduler',exc)
+                except Exception as log_error: report_failure('ocr.scheduler_log',log_error)
+                if _STOP.wait(2):break
+                continue
             _WAKE.wait(10);_WAKE.clear()
     finally:
         with _LOCK:

@@ -371,6 +371,7 @@ class TasksHTTPMixin:
             sync_task_alert(con,tid,a)
             if details: audit(con,cid,'task',tid,'Edytowano zadanie',details,a)
         target=(f.get('return_to','') or '').strip()
+        self._rk_autosave_committed=True
         self.redirect(target if target.startswith('/') else f'/case/{cid}')
 
 

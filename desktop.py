@@ -18,6 +18,7 @@ from pathlib import Path
 from urllib.request import urlopen
 
 from rk_paths import resolve_runtime_paths, installed_data_dir
+from rk_core.failure_diagnostics import report_failure
 
 # Desktop zawsze działa na lokalnym backendzie i we własnym oknie Qt.
 os.environ['SPRAWNIK_OPEN_BROWSER'] = '0'
@@ -152,8 +153,8 @@ def log(message: str) -> None:
         app.DATA_DIR.mkdir(parents=True, exist_ok=True)
         with LOG_PATH.open('a', encoding='utf-8') as f:
             f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {message}\n")
-    except Exception:
-        pass
+    except Exception as exc:
+        report_failure('desktop.log',exc)
 
 
 def message_box(title: str, text: str, error: bool = False) -> None:
@@ -163,8 +164,8 @@ def message_box(title: str, text: str, error: bool = False) -> None:
         root=tk.Tk(); root.withdraw()
         (messagebox.showerror if error else messagebox.showinfo)(title,text)
         root.destroy()
-    except Exception:
-        pass
+    except Exception as exc:
+        report_failure('desktop.message_box',exc)
 
 
 def prepare_backend():
@@ -191,16 +192,20 @@ def prepare_backend():
                 if r.status in (200,302,303): return server,thread,url
         except Exception as exc:
             last=exc; time.sleep(.08)
-    try: server.shutdown(); server.server_close()
-    except Exception: pass
+    try: stop_backend(server)
+    except Exception as shutdown_error: report_failure('desktop.startup_cleanup',shutdown_error)
     raise RuntimeError(f'Backend nie wystartował: {last}')
 
 
 def stop_backend(server) -> None:
+    failure=None
     try: server.shutdown()
-    except Exception: pass
+    except Exception as exc:
+        report_failure('desktop.backend_shutdown',exc); failure=exc
     try: server.server_close()
-    except Exception: pass
+    except Exception as exc:
+        report_failure('desktop.backend_close',exc); failure=failure or exc
+    if failure is not None: raise RuntimeError('Nie zatrzymano bezpiecznie backendu') from failure
 
 
 def self_test() -> int:
@@ -222,8 +227,9 @@ def self_test() -> int:
         if server is not None: stop_backend(server)
         app.stop_worker()
         if _SELFTEST_DIR is not None:
-            try: shutil.rmtree(_SELFTEST_DIR, ignore_errors=True)
-            except Exception: pass
+            try: shutil.rmtree(_SELFTEST_DIR)
+            except FileNotFoundError: log('Katalog testowy już nie istnieje.')
+            except OSError as exc: report_failure('desktop.selftest_cleanup',exc); raise
 
 
 def offline_recovery_dialog() -> int:
@@ -422,7 +428,7 @@ def main() -> int:
 
         class MainWindow(QMainWindow):
             def __init__(self):
-                super().__init__(); self._closing=False
+                super().__init__(); self._closing=False; self._close_pending=False; self._close_generation=0
                 self.setWindowTitle(f'{app.APP_NAME} {app.VERSION}' + (' — Portable' if app.APP_MODE == 'portable' else ''))
                 if not icon.isNull(): self.setWindowIcon(icon)
                 self.resize(1480,920); self.setMinimumSize(1024,680)
@@ -467,40 +473,82 @@ def main() -> int:
             def closeEvent(self,event):
                 if self._closing:
                     event.accept(); return
-                self._closing=True; event.ignore()
-                # Najpierw poproś frontend o wysłanie ostatniego autosave; nie blokuj wątku GUI.
-                try: self.page.runJavaScript("try{if(window.rkFlushAutosave)window.rkFlushAutosave();}catch(e){}")
-                except Exception: pass
-                QTimer.singleShot(450,self.close)
+                event.ignore()
+                if self._close_pending: return
+                self._close_pending=True; self._close_generation+=1
+                generation=self._close_generation
+                self.view.setEnabled(False)
+                deadline=time.monotonic()+20
+                def current(): return self._close_pending and generation==self._close_generation
+                def finish(ok):
+                    if not current(): return
+                    self._close_pending=False
+                    if not ok:
+                        self.view.setEnabled(True)
+                        answer=QMessageBox.question(self,'RK KANCELARIA','Nie potwierdzono zapisu wszystkich zmian. Zamknąć mimo ryzyka utraty niezapisanych zmian?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)
+                        if answer!=QMessageBox.StandardButton.Yes:
+                            try: self.page.runJavaScript("if(window.rkCancelClose)window.rkCancelClose()")
+                            except Exception as exc: report_failure('desktop.autosave_cancel',exc)
+                            return
+                    self._closing=True; self.close()
+                def poll():
+                    if not current(): return
+                    if time.monotonic()>=deadline: finish(False); return
+                    try: self.page.runJavaScript("typeof window.rkCloseStatus==='function'?window.rkCloseStatus():'unavailable'",received)
+                    except Exception as exc: report_failure('desktop.autosave_poll',exc); finish(False)
+                def received(result):
+                    if not current(): return
+                    if result=='saved': finish(True)
+                    elif result=='pending': QTimer.singleShot(100,poll)
+                    else: finish(False)
+                try: self.page.runJavaScript("typeof window.rkPrepareClose==='function'?window.rkPrepareClose():'unavailable'",received)
+                except Exception as exc: report_failure('desktop.autosave_start',exc); finish(False)
+                QTimer.singleShot(20000,lambda: finish(False) if current() else None)
 
         win=MainWindow(); rc=qtapp.exec()
         # GUI już nie działa; dopiero teraz bezpiecznie zatrzymujemy backend i robimy backup.
         time.sleep(.15)
-        stop_backend(server); server=None
-        app.stop_worker()
+        stop_backend(server)
+        if not app.stop_worker(15): raise RuntimeError('Nie zatrzymano kolejki OCR; pominięto backup i synchronizację')
+        server=None
         try:
             when,path=app.create_shutdown_backup(); log(f'Backup przy zamykaniu: {when} {path}')
             status,info=app.ensure_full_daily_backup(refresh=True); log(f'Pełny backup: {status} — {info}')
-        except Exception as exc: log('Backup przy zamykaniu — błąd: '+repr(exc))
+            if status!='OK': message_box('RK KANCELARIA — backup','Nie wykonano pełnej kopii. Sprawdź klucz i dziennik techniczny.',True)
+        except Exception as exc:
+            report_failure('desktop.shutdown_backup',exc)
+            message_box('RK KANCELARIA — backup','Nie potwierdzono wykonania kopii przy zamknięciu. Sprawdź dziennik techniczny.',True)
         log('Zamknięto Desktop Qt.')
         try:
             import rk_sync
             rk_sync.release_app_lock(app.DATA_DIR); app_lock_acquired=False
-        except Exception: pass
+        except Exception as exc:
+            report_failure('desktop.release_lock',exc)
+            message_box('RK KANCELARIA — blokada','Nie potwierdzono zwolnienia blokady. Synchronizacja nie została uruchomiona.',True)
+            return 1
         _postclose_sync()
         return int(rc)
     except Exception as exc:
         details=''.join(traceback.format_exception(type(exc),exc,exc.__traceback__)); log(details)
         if server is not None:
-            stop_backend(server)
-            app.stop_worker()
-            try: app.create_shutdown_backup()
-            except Exception: pass
+            safe_to_release=True
+            try: stop_backend(server)
+            except Exception as shutdown_error:
+                report_failure('desktop.emergency_shutdown',shutdown_error); safe_to_release=False
+            try:
+                if not app.stop_worker(15): safe_to_release=False
+            except Exception as worker_error:
+                report_failure('desktop.emergency_worker',worker_error); safe_to_release=False
+            if safe_to_release:
+                try: app.create_shutdown_backup()
+                except Exception as backup_error: report_failure('desktop.emergency_backup',backup_error)
+            else:
+                app_lock_acquired=False  # retain OS lease until process termination
         if app_lock_acquired:
             try:
                 import rk_sync
                 rk_sync.release_app_lock(app.DATA_DIR)
-            except Exception: pass
+            except Exception as lock_error: report_failure('desktop.emergency_unlock',lock_error)
         message_box('RK KANCELARIA — błąd uruchamiania',f'Nie udało się uruchomić aplikacji.\n\n{exc}\n\nLog: {LOG_PATH}',True)
         return 1
 

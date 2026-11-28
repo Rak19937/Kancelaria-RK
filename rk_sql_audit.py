@@ -52,7 +52,7 @@ def dynamic_sites(tree):
 # Conservative dependency policy: cover Python, SQL, build/launcher and workflow
 # sources, including additions. Ignore generated caches/build outputs as the audit does.
 DEPENDENCY_EXCLUDED=frozenset(('.git','.venv','venv','build','dist','__pycache__','.pytest_cache','.mypy_cache'))
-DEPENDENCY_SUFFIXES=frozenset(('.py','.pyw','.sql','.spec','.sh','.bat','.cmd','.ps1','.vbs','.yml','.yaml','.toml'))
+DEPENDENCY_SUFFIXES=frozenset(('.py','.pyw','.sql','.spec','.sh','.bat','.cmd','.ps1','.vbs','.yml','.yaml','.toml','.js','.cjs','.mjs'))
 
 
 def dependency_inventory(root):
