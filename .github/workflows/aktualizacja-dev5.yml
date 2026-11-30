@@ -96,10 +96,10 @@ jobs:
           [System.IO.File]::WriteAllLines((Join-Path $root 'SHA256SUMS.txt'),[string[]]$lines,[System.Text.UTF8Encoding]::new($false))
           python SPRAWDZ_POCHODZENIE.py "$out"
           if ($LASTEXITCODE -ne 0) { throw 'Checksum verification failed' }
-          Compress-Archive -Path "$out/*" -DestinationPath 'RK_KANCELARIA_050_DEV35_HF2_PORTABLE.zip' -Force
+          Compress-Archive -Path "$out/*" -DestinationPath 'RK_KANCELARIA_050_DEV36_RC1_PORTABLE.zip' -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: RK-KANCELARIA-050-DEV3.5-HF2-TEST-ONLY
-          path: RK_KANCELARIA_050_DEV35_HF2_PORTABLE.zip
+          name: RK-KANCELARIA-050-DEV3.6-RC1-TEST-ONLY
+          path: RK_KANCELARIA_050_DEV36_RC1_PORTABLE.zip
           if-no-files-found: error
           retention-days: 30

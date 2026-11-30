@@ -2844,7 +2844,8 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
             fields, files = self.read_post()
         except OverflowError as exc:
             log_event(f"Odrzucono zbyt duże żądanie {path}: {exc}", "WARNING")
-            return self.send_html(auth_layout('Plik jest zbyt duży', f"<div class='error'><b>Nie odebrano pliku.</b><br>{esc(str(exc))}</div>"), 413)
+            recovery_hint = ("<p>Dużą pełną kopię przywróć offline: zamknij wszystkie instancje RK KANCELARIA, uruchom ODZYSKAJ_DANE.bat obok EXE (lub python desktop.py --recover-snapshot) i wybierz snapshot. <a href='/recovery'>Wróć do Recovery</a>.</p>" if path=='/recovery/snapshot-import' else '')
+            return self.send_html(auth_layout('Plik jest zbyt duży', f"<div class='error'><b>Nie odebrano pliku.</b><br>{esc(str(exc))}</div>{recovery_hint}"), 413)
         except Exception as exc:
             log_app_exception(path + '/read-post', exc)
             return self.send_html(auth_layout('Błąd formularza', f"<div class='error'><b>Nie udało się odczytać przesłanych danych.</b><br>{esc(str(exc))}</div>"), 400)

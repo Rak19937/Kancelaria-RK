@@ -88,7 +88,11 @@ class Handler(BaseHTTPRequestHandler):
         office,kind=self.parse_target()
         if not office: return self.json(404,{'error':'Nieznany endpoint.'})
         with db() as con:
-            row=con.execute('SELECT office_id,version,sha256,size_bytes,updated_at,payload FROM rk_office_snapshots WHERE office_id=%s',(office,)).fetchone()
+            # Metadata calls must not fetch the complete encrypted payload.
+            if kind=='meta':
+                row=con.execute('SELECT office_id,version,sha256,size_bytes,updated_at FROM rk_office_snapshots WHERE office_id=%s',(office,)).fetchone()
+            else:
+                row=con.execute('SELECT office_id,version,sha256,size_bytes,updated_at,payload FROM rk_office_snapshots WHERE office_id=%s',(office,)).fetchone()
         if not row: return self.json(404,{'error':'Brak snapshotu dla tej kancelarii.'})
         if kind=='meta':
             return self.json(200,{'office_id':row[0],'version':row[1],'sha256':row[2],'size':row[3],'updated_at':row[4].isoformat(),'exists':True})

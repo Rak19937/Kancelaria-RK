@@ -12,8 +12,8 @@ class DownloadStateTests(unittest.TestCase):
 
     def test_artifact_names(self):
         source = (ROOT/'.github/workflows/aktualizacja-dev5.yml').read_text('utf-8')
-        self.assertEqual(source.count('RK_KANCELARIA_050_DEV35_HF2_PORTABLE.zip'), 2)
-        self.assertEqual(source.count('RK-KANCELARIA-050-DEV3.5-HF2-TEST-ONLY'), 1)
+        self.assertEqual(source.count('RK_KANCELARIA_050_DEV36_RC1_PORTABLE.zip'), 2)
+        self.assertEqual(source.count('RK-KANCELARIA-050-DEV3.6-RC1-TEST-ONLY'), 1)
         self.assertNotIn('RK_KANCELARIA_050_DEV24_PORTABLE.zip', source)
 
     def test_qt_finished_load_releases_loading_flag(self):

@@ -13,6 +13,7 @@ import urllib.parse
 import urllib.request
 from rk_core.cloud_security import validate_cloud_url,CloudCryptoError
 from dataclasses import dataclass
+from rk_core.transfer_policy import CLOUD_JSON_BYTES, CLOUD_ERROR_BYTES, CLOUD_SNAPSHOT_BYTES, read_limited, TransferLimitError
 
 
 class CloudError(RuntimeError):
@@ -50,17 +51,23 @@ class _RKNoCloudRedirect(urllib.request.HTTPRedirectHandler):
         raise CloudError('Cloud nie akceptuje przekierowań HTTP. Wskaż końcowy adres HTTPS serwera.')
 
 
-def _request(req: urllib.request.Request, timeout: int=45) -> tuple[bytes,dict[str,str],int]:
+def _request(req: urllib.request.Request, timeout: int=45, *, max_bytes: int=CLOUD_JSON_BYTES) -> tuple[bytes,dict[str,str],int]:
     try:
         with urllib.request.build_opener(_RKNoCloudRedirect()).open(req,timeout=timeout) as r:
-            return r.read(),dict(r.headers.items()),int(r.status)
+            return read_limited(r,max_bytes),dict(r.headers.items()),int(r.status)
     except urllib.error.HTTPError as exc:
-        raw=exc.read()
+        with exc:
+            try:
+                raw=read_limited(exc,CLOUD_ERROR_BYTES)
+            except (TransferLimitError, OSError) as read_error:
+                raise CloudError('Nieprawidłowa lub zbyt duża odpowiedź błędu Cloud.') from read_error
         try:
             obj=json.loads(raw.decode('utf-8','replace')); msg=obj.get('error') or obj.get('message') or str(exc)
-        except Exception:
+        except (ValueError, AttributeError):
             msg=raw.decode('utf-8','replace').strip() or str(exc)
-        raise CloudError(msg,int(exc.code)) from exc
+        raise CloudError(str(msg)[:500],int(exc.code)) from exc
+    except TransferLimitError as exc:
+        raise CloudError(str(exc)) from exc
     except urllib.error.URLError as exc:
         raise CloudError(f'Brak połączenia z serwerem Cloud: {exc.reason}') from exc
 
@@ -114,7 +121,7 @@ def push_snapshot(url: str, office_id: str, token: str, payload: bytes, base_ver
 def pull_snapshot(url: str, office_id: str, token: str) -> tuple[bytes,CloudMeta]:
     oid=urllib.parse.quote((office_id or 'default').strip(),safe='')
     req=urllib.request.Request(f'{_base(url)}/api/v1/offices/{oid}/snapshot',headers=_headers(token,{'Accept':'application/octet-stream'}))
-    raw,headers,_=_request(req,180)
+    raw,headers,_=_request(req,180,max_bytes=CLOUD_SNAPSHOT_BYTES)
     return raw,CloudMeta(
         office_id=office_id or 'default', version=int(headers.get('X-RK-Version','0') or 0),
         sha256=headers.get('X-RK-SHA256',''), updated_at=headers.get('X-RK-Updated-At',''),

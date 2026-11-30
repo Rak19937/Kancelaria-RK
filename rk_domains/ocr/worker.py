@@ -12,6 +12,7 @@ import sqlite3
 import threading
 import time
 from rk_core.data_guard import data_guard
+from rk_core.safe_paths import checked_chain, open_regular
 from rk_core.failure_diagnostics import report_failure
 from rk_domains.inbox.analysis import analyze_letter
 
@@ -104,6 +105,17 @@ def recover_jobs(con):
             (SELECT 1 FROM documents d WHERE d.id=record_id AND d.stored_name<>'' AND d.ocr_status='kolejka')''')
     con.execute("UPDATE rk_ocr_jobs SET state='queued',generation=generation+1,updated_at=CURRENT_TIMESTAMP WHERE state='processing'")
     con.execute("UPDATE inbox_analysis_jobs SET state='queued',updated_at=CURRENT_TIMESTAMP WHERE state='processing'")
+    # Historical worker could mark explicit extraction failures as ready.
+    # Only repair completed jobs; never replace queued or running work.
+    if _has_table(con,'documents'):
+        con.execute("""UPDATE rk_ocr_jobs SET state='error',error='Nieudany odczyt dokumentu',updated_at=CURRENT_TIMESTAMP
+            WHERE kind='document' AND state='ready' AND EXISTS
+            (SELECT 1 FROM documents d WHERE d.id=record_id AND d.ocr_status GLOB 'blad_*')""")
+    con.execute("""UPDATE rk_ocr_jobs SET state='error',error='Nieudany odczyt dokumentu',updated_at=CURRENT_TIMESTAMP
+        WHERE kind='inbox' AND state='ready' AND EXISTS
+        (SELECT 1 FROM inbox_items i WHERE i.id=record_id AND i.status='pending' AND i.ocr_status GLOB 'blad_*')""")
+    con.execute("""UPDATE inbox_analysis_jobs SET state='error',error='Nieudany odczyt dokumentu',updated_at=CURRENT_TIMESTAMP
+        WHERE state='ready' AND EXISTS (SELECT 1 FROM rk_ocr_jobs j WHERE j.kind='inbox' AND j.record_id=inbox_id AND j.state='error')""")
 
 
 def _claim(app):
@@ -137,10 +149,9 @@ def _source(app, j):
     row=j['row']; name=row['stored_name']
     if not name or Path(name).name!=name or '/' in name or '\\' in name:
         raise ValueError('Nieprawidłowa ścieżka źródła OCR')
-    root=(app.FILES_DIR/('_inbox' if j['kind']=='inbox' else f"sprawa_{int(row['case_id'])}")).resolve()
-    p=(root/name).resolve()
-    if p.parent!=root:
-        raise ValueError('Ścieżka źródła poza katalogiem dokumentów')
+    root=app.FILES_DIR/('_inbox' if j['kind']=='inbox' else f"sprawa_{int(row['case_id'])}")
+    p=root/name
+    checked_chain(p)
     return p
 
 
@@ -164,16 +175,23 @@ def _finish(app, j, result=None, error=None):
         if result is not None and j.get('fingerprint') is not None:
             try:
                 st=_source(app,j).stat(); now=(st.st_size,st.st_mtime_ns,st.st_ctime_ns)
-            except OSError:
+            except (OSError, RuntimeError, ValueError):
                 now=None
             if now != j['fingerprint']:
                 if kind=='inbox': queue_job(con,ident)
                 else: queue_document(con,ident,bool(j['force_ocr']))
                 return
-        if error is not None:
-            state='error'; msg=str(error)[:180]
+        # A returned failure status is an error too, not successful OCR.
+        # Do this after generation and source checks, preserving prior bytes,
+        # hashes and index on failures (and enabling the existing inbox retry).
+        failed_status = result[2] if result is not None and result[2].startswith('blad_') else None
+        if error is not None or failed_status is not None:
+            state='error'; msg=str(error if error is not None else 'Nieudany odczyt dokumentu: '+failed_status)[:180]
+            failure_status=failed_status or 'blad_indeksowania'
             if kind=='document':
-                con.execute("UPDATE documents SET ocr_status='blad_indeksowania' WHERE id=?",(ident,))
+                con.execute("UPDATE documents SET ocr_status=? WHERE id=?",(failure_status,ident))
+            else:
+                con.execute("UPDATE inbox_items SET ocr_status=? WHERE id=? AND status='pending'",(failure_status,ident))
         else:
             state='ready'; msg=''
             extracted,used,status,language,digest,analysis=result
@@ -184,13 +202,12 @@ def _finish(app, j, result=None, error=None):
             else:
                 con.execute('''UPDATE documents SET file_hash=?,extracted_text=?,indexed_at=CURRENT_TIMESTAMP,ocr_used=?,ocr_status=?,ocr_language=? WHERE id=?''',
                     (digest,extracted,int(bool(used)),status,language,ident))
-                # Preserve the old fallback for builds without FTS5.
-                try:
+                # Missing optional FTS is supported. A real failure in an
+                # existing index must roll back instead of reporting success.
+                if _has_table(con,'document_fts'):
                     con.execute('DELETE FROM document_fts WHERE document_id=?',(ident,))
                     con.execute('INSERT INTO document_fts(document_id,case_id,title,filename,body) VALUES(?,?,?,?,?)',
                         (ident,row['case_id'],row['title'],row['original_name'],extracted))
-                except sqlite3.DatabaseError:
-                    pass
         con.execute('UPDATE rk_ocr_jobs SET state=?,error=?,updated_at=CURRENT_TIMESTAMP WHERE kind=? AND record_id=? AND generation=?',
                     (state,msg,kind,ident,j['generation']))
         if kind=='inbox':
@@ -206,7 +223,14 @@ def one_job(app):
     try:
         # Read a stable managed file before allowing writes. Slow OCR is outside the lock.
         with data_guard():
-            source=_source(app,j); before=source.stat(); raw=source.read_bytes(); after=source.stat()
+            source=_source(app,j); before=source.stat()
+            # Same per-file ceiling as snapshot attachments; do not read
+            # unbounded or linked external files into the OCR process.
+            from rk_core.snapshot_consistency import MAX_MEMBER
+            if before.st_size>MAX_MEMBER:raise ValueError('Plik przekracza limit OCR.')
+            with open_regular(source) as stream:raw=stream.read(MAX_MEMBER+1)
+            if len(raw)>MAX_MEMBER:raise ValueError('Plik przekracza limit OCR.')
+            after=source.stat()
             j['fingerprint']=(before.st_size,before.st_mtime_ns,before.st_ctime_ns)
             if j['fingerprint'] != (after.st_size,after.st_mtime_ns,after.st_ctime_ns):
                 raise RuntimeError('Plik zmienił się w czasie odczytu OCR')
