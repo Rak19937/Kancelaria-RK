@@ -4,7 +4,7 @@
   "scope": "162 legacy SQL findings + 48 AST findings + 39 non-SQL findings; explicit revalidation of exact 95 SQL sites",
   "files": {
     "TEST_DEV22_RECOVERY.py": {
-      "source_sha256": "a113b8a972f7d30dd84d8771477f2f71ff199f2b5542c80e21bae6e401a79ebb",
+      "source_sha256": "b41ce0e1b257ccb5540cc0f7dd26939fbd2782e5a7dac32c593b878ef977c681",
       "sites": [
         {
           "line": 156,
@@ -36,13 +36,13 @@
       ]
     },
     "app.py": {
-      "source_sha256": "ac632b80a49a4d679f20fcb67ef3fb5b6cdf6a74d080c0fbf4ee6090e6284df9",
+      "source_sha256": "f80b6ed90f20e60533fcf00e13cb444a2ae402b4a4f4401606e0ce1885209c24",
       "sites": [
         {
-          "line": 239,
+          "line": 240,
           "column": 37,
-          "sql_start": 239,
-          "sql_end": 239,
+          "sql_start": 240,
+          "sql_end": 240,
           "fingerprint": "204ec525e70261357e824a3fd313b7f69edf5ac031c9c98eedee90f29489f0a9",
           "legacy_ids": [
             25
@@ -50,10 +50,10 @@
           "reason": "Nazwy tabel z literalnego słownika wag albo krotki core_tables; metadane służą wyłącznie do sprawdzenia istnienia."
         },
         {
-          "line": 271,
+          "line": 272,
           "column": 51,
-          "sql_start": 271,
-          "sql_end": 271,
+          "sql_start": 272,
+          "sql_end": 272,
           "fingerprint": "204ec525e70261357e824a3fd313b7f69edf5ac031c9c98eedee90f29489f0a9",
           "legacy_ids": [
             26
@@ -61,10 +61,10 @@
           "reason": "Nazwy tabel z literalnego słownika wag albo krotki core_tables; metadane służą wyłącznie do sprawdzenia istnienia."
         },
         {
-          "line": 290,
+          "line": 291,
           "column": 42,
-          "sql_start": 290,
-          "sql_end": 290,
+          "sql_start": 291,
+          "sql_end": 291,
           "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
           "reason": "Akceptacja w zakresie SQL: Tabela pochodzi z literalnej krotki candidates; metadane tylko potwierdzają istnienie.",
           "legacy_ids": [],
@@ -72,10 +72,10 @@
           "category": "Identyfikatory/PRAGMA"
         },
         {
-          "line": 292,
+          "line": 293,
           "column": 30,
-          "sql_start": 292,
-          "sql_end": 292,
+          "sql_start": 293,
+          "sql_end": 293,
           "fingerprint": "a644a4c73fa6517ec8338f642a3026cf51d10cabadb3832c0b0c8679d9c79ed3",
           "legacy_ids": [
             27
@@ -83,10 +83,10 @@
           "reason": "Tabela i kolumna pochodzą ze stałej krotki par candidates; sprawdzane istnienie kolumny."
         },
         {
-          "line": 2068,
+          "line": 2069,
           "column": 8,
-          "sql_start": 2068,
-          "sql_end": 2068,
+          "sql_start": 2069,
+          "sql_end": 2069,
           "fingerprint": "93ddfa5fe0ee918c7e065579bdd21e728a580a49e635c1464ffbb2eea0c5ed30",
           "legacy_ids": [
             28
@@ -94,10 +94,10 @@
           "reason": "Tabela z zamkniętego słownika TRASH_TABLES; ID parametryzowane."
         },
         {
-          "line": 2085,
+          "line": 2086,
           "column": 4,
-          "sql_start": 2085,
-          "sql_end": 2085,
+          "sql_start": 2086,
+          "sql_end": 2086,
           "fingerprint": "9a2eef39deb18d0744f1ccd10391cdc5a212c642e12856075f01fdca8fab65d1",
           "legacy_ids": [
             29
@@ -105,10 +105,10 @@
           "reason": "Tabela z zamkniętego słownika TRASH_TABLES; ID parametryzowane."
         },
         {
-          "line": 2097,
+          "line": 2098,
           "column": 29,
-          "sql_start": 2097,
-          "sql_end": 2097,
+          "sql_start": 2098,
+          "sql_end": 2098,
           "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
           "reason": "Akceptacja w zakresie SQL: Tabela pochodzi z TRASH_TABLES, nie bezpośrednio z payload_json.",
           "legacy_ids": [],
@@ -116,10 +116,10 @@
           "category": "Identyfikatory/PRAGMA"
         },
         {
-          "line": 2100,
+          "line": 2101,
           "column": 24,
-          "sql_start": 2100,
-          "sql_end": 2100,
+          "sql_start": 2101,
+          "sql_end": 2101,
           "fingerprint": "c1e9683e00f394c93e140601defe5cabe2c9ea055889b5e5b308b9a009272b52",
           "legacy_ids": [
             30
@@ -127,10 +127,10 @@
           "reason": "Tabela z zamkniętego słownika TRASH_TABLES; ID parametryzowane."
         },
         {
-          "line": 2117,
+          "line": 2118,
           "column": 12,
-          "sql_start": 2117,
-          "sql_end": 2117,
+          "sql_start": 2118,
+          "sql_end": 2118,
           "fingerprint": "81ac64740ac94d6ea56c7284d58d71772696fc361d7fb14946c94ba8a4dbea85",
           "reason": "Akceptacja w zakresie SQL: Stała krotka version_cols; wartości dokumentu przekazywane w parametrach.",
           "legacy_ids": [],
@@ -138,10 +138,10 @@
           "category": "Parametry/kolumny"
         },
         {
-          "line": 2703,
+          "line": 2704,
           "column": 22,
-          "sql_start": 2703,
-          "sql_end": 2703,
+          "sql_start": 2704,
+          "sql_end": 2704,
           "fingerprint": "9f8cf5bdd0e30591b71104048e35b0e03e8226b304048420ef2cc6085109ed80",
           "legacy_ids": [
             33
@@ -149,10 +149,10 @@
           "reason": "Nazwy tabel i kolumn pochodzą ze stałej listy mapping; ID konwertowane na int i parametryzowane."
         },
         {
-          "line": 3394,
+          "line": 3397,
           "column": 31,
-          "sql_start": 3394,
-          "sql_end": 3394,
+          "sql_start": 3397,
+          "sql_end": 3397,
           "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
           "reason": "Akceptacja w zakresie SQL: Filtry audytu: stałe klauzule SQL; wyszukiwanie LIKE i ID w params.",
           "legacy_ids": [],
@@ -659,7 +659,7 @@
       ]
     },
     "rk_domains/http_cases.py": {
-      "source_sha256": "e57dcf905f07b4f891bdc499817ce4d0c6d862d0dacb275e780f3d36a9a3bc19",
+      "source_sha256": "6f17164b92bb514b460ea91189f6340fb9cf873294180816c1f42c52ee5f9745",
       "sites": [
         {
           "line": 209,
@@ -706,10 +706,10 @@
           "reason": "Klucze z _claim_values: jawnie zdefiniowany słownik o stałych kluczach; wartości formularza parametryzowane."
         },
         {
-          "line": 2104,
+          "line": 2107,
           "column": 40,
-          "sql_start": 2104,
-          "sql_end": 2104,
+          "sql_start": 2107,
+          "sql_end": 2107,
           "fingerprint": "406e498920d1bdb8b06eb863985d5e75d9589597d069b664f1b25dc9cc35ebe7",
           "legacy_ids": [
             125
@@ -717,10 +717,10 @@
           "reason": "Nazwy kolumn z literalnej krotki pesel/nip/krs; wartość importowana parametryzowana."
         },
         {
-          "line": 2151,
+          "line": 2154,
           "column": 16,
-          "sql_start": 2151,
-          "sql_end": 2151,
+          "sql_start": 2154,
+          "sql_end": 2154,
           "fingerprint": "88d285bddea6559cbfe5e65e87edbdcbf60030c44b9b77701693cce73c9e0bf6",
           "legacy_ids": [
             126
@@ -996,7 +996,7 @@
       ]
     },
     "rk_core/db_identity.py": {
-      "source_sha256": "e242559b25816ce625e03bfc7886a0ebef1680c1181ae3812175ab98fa72107b",
+      "source_sha256": "6452e52bc60416a1335f87a39222cb477f722869132a9970c5b097878930357f",
       "sites": [
         {
           "line": 29,
@@ -3229,12 +3229,13 @@
     "TEST_ARCHITEKTURA_0310.py": "a0bc6f15378bb4c1b84269264a94a59218e5b7ed2dd7bdd2c1f2a8cb78906ce7",
     "TEST_ARCHITEKTURA_040.py": "81fd902048e768312827c53ddfa946f98eb6ee21fddc67bfa8cd299eb6acd1bb",
     "TEST_CASEFLOW.py": "70e73789b433ddc282a73fdd3cb3e7a08e57c51faba6b10e1d780bbf240aac52",
+    "TEST_CASE_BILLING.py": "545ec6b9899f188c34089ee4663ede18476d51c72c0f8f2a5cf32c1da7bcf895",
     "TEST_CASE_CATEGORIES.py": "ea458892b968007ff6919d9cafa3fd86fff18700a8f0592469978441f3965d99",
     "TEST_CASE_RELATIONS_DOCUMENTS_DEV5.py": "11cfb01912558646d0974785efdd16068c40f0d39d791ca29d1312a0f48f66dd",
     "TEST_CASE_WORKSPACE.py": "8dc8ded7edc9e26791680d1fcd181c0514f6fb467435733bd77444365315caeb",
     "TEST_CLOSED_CASE_ACTIONS_DEV6.py": "d631008e0d31e3d48f47573b0924c2b6ad527935adc7b01e1c284e6ee920445f",
     "TEST_DEV21_RECOVERY.py": "ebea406f4f6a9c403e4eb082dd8a60a98b04e6cdea5d4fa2fd280319de485736",
-    "TEST_DEV22_RECOVERY.py": "a113b8a972f7d30dd84d8771477f2f71ff199f2b5542c80e21bae6e401a79ebb",
+    "TEST_DEV22_RECOVERY.py": "b41ce0e1b257ccb5540cc0f7dd26939fbd2782e5a7dac32c593b878ef977c681",
     "TEST_DEV23_RECOVERY.py": "f9a47defef84b85f424261bc62851136226542877e69113a82ecd8568ed0474d",
     "TEST_DEV24_FINAL.py": "45b7ed2b5b8f798dc942016bbc38891e57a2fb070141a80a5190eaceed9cbf2b",
     "TEST_DEV24_HOTFIX1.py": "fcf21afc5d866b9cd8d296badc59b969a10bb8151eb0e0ee08a22f88c8d69af2",
@@ -3268,7 +3269,7 @@
     "TEST_PATCH_UX_039.py": "7db80bcd7456aab1a279ac0991a7daf923cd37ab6a62a179235e6c6a453e926f",
     "TEST_REFACTOR_CORE.py": "4f3b7637ab25b9a1a6c61eec7094ad6b17c6130132d579f6926d5049f1d29757",
     "TEST_REFACTOR_HTTP.py": "c7d266d05a34ff3c890cbd7844ed457d8a0101102542f135f623aa0e8b41e593",
-    "TEST_REFACTOR_RUNTIME.py": "133bd954cdfe83272e03ae6628d5b4fdbd4abd01efe46e1bb1577c1c5958b8b2",
+    "TEST_REFACTOR_RUNTIME.py": "3673f7d5036512112d6a9b30dab3cf643e9fa1a54e3b3526a80f1bcb3e31f530",
     "TEST_RK_DEV3.py": "cb1a904a04260ef31fd271457183188ecb70160a1c71ff0b4a3154c1113df5dd",
     "TEST_RK_DEV3_POLISH.py": "2ae468c43c7b1befb7bbb0e230f29529601d674677cd27d89e66dc5285e61e32",
     "TEST_RK_DEV4.py": "f9980502bd9e7c5e146deab2b89b3ca092409475d9318b8b88e2259f62266b44",
@@ -3278,7 +3279,7 @@
     "TEST_RK_DEV7.py": "58ff7faa1cb985e4501b73f94bd636abbee1519ca9aba34c1ebf8b8d274700d9",
     "TEST_RK_UX6.py": "0ae8bf2a96a1ab1d49e4ba04e228e3f8bb8cea924f89140081d16c5b4a9e92f0",
     "TEST_STABILIZACJA.py": "03747141cdc47e5bb1186874926173026f054a01c3accfb9b9d769b624da7006",
-    "TEST_STABILIZACJA_040_DEV2.py": "d39d05a578eead7d50303aa58a835a42651f0b157db786e7f0ff2184af75e19f",
+    "TEST_STABILIZACJA_040_DEV2.py": "0c5a8baafce4b13c2ae4ee0c12f5a5b9d16f8e6f6cbfacae7a2d371d56fb4d0f",
     "TEST_TRUE_PORTABLE_PATHS.py": "89e2a7207743b06d2cfc2107f1d708ce638728aeabe2396880907d2e874e3017",
     "TEST_UI_HTTP_040_DEV2.py": "630b39ecd30fc7098f85f1b469ef4dd3be8a06ae69c104993498830cdc0ce51e",
     "TEST_UI_PERFORMANCE_DEV4.py": "70b90f55f05c219b3f9fa6f1098205a49caf75e79027f85be0ca29bcf0277efa",
@@ -3308,7 +3309,7 @@
     "__init__.py": "77fc4c0fb2fee92dcce32ad2b90e229e98197495049c7db768f09edeeef7851d",
     "_rk_ux_patch_support.py": "dd971b491c040e42225ab0f5db90694ede0a1279b09976329c54cdaa13873feb",
     "aktualizacja-dev5.yml": "642671ee420b19207c5b301e63ad3aa0add33b8ccd423a24777e2cfeae554bf1",
-    "app.py": "ac632b80a49a4d679f20fcb67ef3fb5b6cdf6a74d080c0fbf4ee6090e6284df9",
+    "app.py": "f80b6ed90f20e60533fcf00e13cb444a2ae402b4a4f4401606e0ce1885209c24",
     "assets/rk_app.js": "afb870a99f31718d98708354df2b6dad4e76d8ead1c232e36acffce3d6a4bf21",
     "assets/rk_csrf.js": "0b3f3435237c880de0875202b79015c5c2dd20e676894568ed033bc457e1546f",
     "assets/rk_dev3_nav.js": "85c11dafdd573b724100e886b787312f39cd0e57ec17321569645efc05494212",
@@ -3336,7 +3337,7 @@
     "rk_core/data_guard.py": "95645049b5a70b716fecebb20fa1c4bf5baa5fac05bd273e4d023cc56ad235ad",
     "rk_core/data_lease.py": "73ce04bf8d9c51f92f1cdc810ee3c5390fc150220aa5d04a8bce94c0507f5891",
     "rk_core/database.py": "8fd8ee8ec0fc5c36d1475d62a2e3148a1b05b78570ee2f6122ecfec0fe02570c",
-    "rk_core/db_identity.py": "e242559b25816ce625e03bfc7886a0ebef1680c1181ae3812175ab98fa72107b",
+    "rk_core/db_identity.py": "6452e52bc60416a1335f87a39222cb477f722869132a9970c5b097878930357f",
     "rk_core/diagnostics.py": "53a48fd4668d32be8f4e20432af58b6116ce134bd02aa9b0314035b0bbac62ff",
     "rk_core/draft_integrity.py": "8800fe606aa5bf5280c31a02759bd20c0536adc2cdc3723c0af95d38c70ce2dd",
     "rk_core/failure_diagnostics.py": "163ff7139c1215ff9b523a440be4b0b70aac31f65f557f779da66301afb61cf8",
@@ -3352,8 +3353,8 @@
     "rk_core/safe_paths.py": "fc502a4999847dc57472fca9ed0f35857099710129a418e8f1e9e35537d819db",
     "rk_core/schema.py": "2f2697178a8045fefd36659fcc3d071f1b1eb82eb3c2b5275bb77f2d8fbd4bea",
     "rk_core/schema_constraints23.py": "85c445f34e1544f7846417aeb69367dcc77872871afcebffda615bfcea35a6a8",
-    "rk_core/schema_profiles.py": "931c0233b8164094c33aeaa4971ce72de575f3d5623eda11fb6b2cea39871821",
-    "rk_core/schema_version.py": "29f7d64d7b520ed74e445c80e7ebe784baac79c24da7688cb7e3bd9b209c9673",
+    "rk_core/schema_profiles.py": "10d96ff8b94725706f9b570a095d344c443189e3cf21684e12dddd7cd6c41d2d",
+    "rk_core/schema_version.py": "26e9532b1228385170b1968fd585d2e7cb7ddcfc9e150f0eb7f287ce7476e7c6",
     "rk_core/selftest_diagnostics.py": "d233141784406f65c31cbbf89cb1eadddc9d0788f73d17782471ded3371c6666",
     "rk_core/snapshot_consistency.py": "cb8b902f3c20813ed72848c725710a847fc38788f7e60f9fe7ea09791f1495fb",
     "rk_core/sql_identifiers.py": "2f7dbbe2fbed8ae60ef9a72658b5137a2ad1fb148d66e1003be2c5a101b6bbe9",
@@ -3374,6 +3375,7 @@
     "rk_document_data.py": "d4d5fc182567ba22ee7a644fb77144dc8a06242334c8910cf2013d2072bc7a0a",
     "rk_document_hub.py": "f51dd02abe48036a0148a8fc67e19b7c4ae0adcc4b532f9fb3a3e423be91e058",
     "rk_domains/__init__.py": "77fc4c0fb2fee92dcce32ad2b90e229e98197495049c7db768f09edeeef7851d",
+    "rk_domains/case_billing.py": "7aeef00b2df75bd72b63429ade59ce3160f5345982c5f912336e384b76bbc6f7",
     "rk_domains/cases/__init__.py": "8d360b64c261b74bd25ce7e1887d4efe1d128dbc45b96ac5e603f635a5ce8bd4",
     "rk_domains/cases/repository.py": "55ba8720401ebf38f935fcfde66911e73e2b6eeb9da93a1a51447c033116d0b2",
     "rk_domains/correspondence/__init__.py": "8d360b64c261b74bd25ce7e1887d4efe1d128dbc45b96ac5e603f635a5ce8bd4",
@@ -3383,13 +3385,14 @@
     "rk_domains/documents/ocr.py": "cf6f8109051d2a3e7659db20cb1f9bab4d3293ff18e5973639c7d07b3c7134ce",
     "rk_domains/documents/repository.py": "8d4711ba3bbebc7c97af7453b8f02e39555525395ece83698547bbd0a4ea1a91",
     "rk_domains/http_backups.py": "f460bbd92178ee51cb50b8f37cd4c70ae916965e0b01bd0aced453525d5b4d27",
+    "rk_domains/http_billing.py": "8e209f47a1f8e3fe9956bce595a484b67d784c55c9019e7b54e93a8d30f7ec50",
     "rk_domains/http_calendar.py": "540f9a218b5898e4d8e78b011bb5237c92852ae25c498e7a4c1a956c9b513e77",
-    "rk_domains/http_cases.py": "e57dcf905f07b4f891bdc499817ce4d0c6d862d0dacb275e780f3d36a9a3bc19",
+    "rk_domains/http_cases.py": "6f17164b92bb514b460ea91189f6340fb9cf873294180816c1f42c52ee5f9745",
     "rk_domains/http_documents.py": "021190a2327e8f910b66da929bacf8d91b3cd7a0be13653f78a377fa285e7ace",
     "rk_domains/http_drafts.py": "74023130968e99091c24c2b818a98f81b81fdeb56648e83dc30ddcc3ef9479a7",
     "rk_domains/http_entities.py": "5982c3703a1f363a898bd3ab9728bc28a4ba4dcb2c89c9f9e4c33c1eaff64d0a",
     "rk_domains/http_law.py": "4067ec7bcf561566f95cffcc765fcdf53f4143494d30bf4b3900c8a3711bf69d",
-    "rk_domains/http_registry.py": "2fd8267b6aea8b9a2f41b74d2d92b80140de2bc0623fa76dd7812ec6138f1ab6",
+    "rk_domains/http_registry.py": "5dd41a2e8aac46e2b9c16bba84e0a0bf3536550245ee3413e63cfdea3cef60c6",
     "rk_domains/http_search.py": "0cac56786aa4d6d864bb2b2e662caec4c13b278034e41bc3c2e90c7322d62b08",
     "rk_domains/http_tasks.py": "4981214efd13577e40884f3874b5578eafbf4326f89e5ae8bdcf9b25d2f82dd1",
     "rk_domains/http_workspace.py": "6af62a1117c42f65c6792f94a9b15001b1ca792c2808a6811052524e7519e530",
@@ -7008,5 +7011,33 @@
       "before": "66a058cf7e3d476c2405dbddc7f74cc2305643d73bd019d73a734f12339d2b29",
       "after": "1c9b0433e9309ad854caa51ee764e7cd6a425ae1b784c05bafc4c731702e6819"
     }
+  },
+  "dev4_billing_hf2_revalidation": {
+    "baseline": "3713c35a13e52cfb4b8ce3c38fa00e6b54455340",
+    "reviewed_head": "c7d9ea388683b3d45eda166c45bc7e63a91cc1c0",
+    "changed_dependencies": [
+      "TEST_CASE_BILLING.py",
+      "TEST_DEV22_RECOVERY.py",
+      "TEST_REFACTOR_RUNTIME.py",
+      "TEST_STABILIZACJA_040_DEV2.py",
+      "app.py",
+      "rk_core/db_identity.py",
+      "rk_core/schema_profiles.py",
+      "rk_core/schema_version.py",
+      "rk_domains/case_billing.py",
+      "rk_domains/http_billing.py",
+      "rk_domains/http_cases.py",
+      "rk_domains/http_registry.py"
+    ],
+    "relocated_sql_files": [
+      "TEST_DEV22_RECOVERY.py",
+      "app.py",
+      "rk_core/db_identity.py",
+      "rk_domains/http_cases.py"
+    ],
+    "sql_approvals_preserved": 95,
+    "other_approvals_preserved": 4,
+    "new_approvals": 0,
+    "scope": "Exact published source plus two HF2 test assertions; existing SQL AST calls and enclosing functions verified; static profile identifiers checked in diff. Not a complete security assessment."
   }
 }
