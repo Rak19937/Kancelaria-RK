@@ -8,6 +8,7 @@ Dane i funkcje DEV9 pozostają zgodne w widoku zaawansowanym.
 """
 from __future__ import annotations
 from rk_domains.http_registry import DOMAIN_MIXINS
+from rk_domains.case_billing import ensure_billing_schema
 from rk_core.helpers import (_easter_sunday, _is_non_working_endpoint, calculate_deadline, esc, find_pdf_font, fmt_date, fmt_money, money_input, money_to_cents, open_containing_folder, open_in_default_app, parse_tags, polish_statutory_holidays, safe_filename, sha256_bytes)
 from rk_core.runtime import RuntimeServices, validate_mixins
 from rk_core.data_guard import data_guard, guarded
@@ -1092,7 +1093,7 @@ def init_db() -> None:
         ensure_caseflow_schema=ensure_caseflow_schema,
         reconcile_task_alerts=reconcile_task_alerts, seed_demo=seed_demo,
         extra_schema=(ensure_dev3_schema, ensure_dev4_schema, ensure_dev5_acl_schema,
-                      ensure_dev5_vault_schema, ensure_ux6_schema, lambda con: migrate_hashes(con,DRAFTS_DIR)))
+                      ensure_dev5_vault_schema, ensure_ux6_schema, ensure_billing_schema, lambda con: migrate_hashes(con,DRAFTS_DIR)))
     recover_vault_journal(db,FILES_DIR)
     from rk_core.file_transactions import recover_file_transactions
     recover_file_transactions(db, FILES_DIR)
@@ -2736,6 +2737,7 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
             return
         try:
             if self.dev5_access_get(path, qs): return
+            if self.billing_get(path, qs): return
             if self.ux6_get(path, qs): return
             if self.dev4_get(path, qs): return
             if self.dev3_get(path, qs): return
@@ -2888,6 +2890,7 @@ class Handler(*DOMAIN_MIXINS, Ux6Mixin, Dev5AccessMixin, Dev4Mixin, Dev3Mixin, C
 
 
             if self.dev5_access_post(path, fields, files): return
+            if self.billing_post(path, fields): return
             if self.ux6_post(path, fields, files): return
             if self.dev4_post(path, fields, files): return
             if self.dev3_post(path, fields, files): return

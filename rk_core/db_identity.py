@@ -5,7 +5,7 @@ from pathlib import Path
 import sqlite3
 
 APPLICATION_ID = 0x524B4341  # RKCA
-LEGACY_VERSIONS = frozenset({0, 240, *range(322, 335)})
+LEGACY_VERSIONS = frozenset({0, 240, *range(322, 336)})
 CORE_COLUMNS = {
     'cases': {'id','title','signature'},
     'documents': {'id','case_id','title','stored_name','original_name'},

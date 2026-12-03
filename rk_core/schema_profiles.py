@@ -91,4 +91,10 @@ PROFILE_334 = {**PROFILE_333,
     "writing_projects": PROFILE_333["writing_projects"] | {"file_hash"},
     "draft_versions": PROFILE_333["draft_versions"] | {"file_hash"},
 }
-PROFILES = {332: PROFILE_332, 333: PROFILE_333, 334: PROFILE_334}
+PROFILE_335 = {**PROFILE_334,
+    'case_billing_terms': frozenset('case_id stage payload revision'.split()),
+    'case_billing_items': frozenset('id case_id stage kind day amount label void created_at'.split()),
+    'case_billing_time': frozenset('entry_id stage court_label'.split()),
+    'case_billing_history': frozenset('id case_id stage action payload actor created_at'.split()),
+}
+PROFILES = {332: PROFILE_332, 333: PROFILE_333, 334: PROFILE_334, 335: PROFILE_335}

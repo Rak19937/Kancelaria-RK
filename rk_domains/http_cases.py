@@ -606,7 +606,7 @@ class CasesHTTPMixin:
         task_assignees_map = self.rk_runtime.task_assignees_map
         user_display_name = self.rk_runtime.user_display_name
         qs = qs or {}
-        valid_tabs = ('dashboard','history','documents','tasks','deadlines','evidence','strategy','hearing','finances','people','relations','notes')
+        valid_tabs = ('dashboard','history','documents','tasks','deadlines','evidence','strategy','hearing','finances','billing','people','relations','notes')
         user = current_request_user(); uid = user['id'] if user else None
         requested = (qs.get('tab') or [''])[0].strip().lower()
         with db() as con:
@@ -695,7 +695,7 @@ class CasesHTTPMixin:
             ('dashboard','Pulpit',''),('history','Historia',str(len(timeline))),('documents','Dokumenty',str(len(docs))),
             ('tasks','Zadania',str(len(open_tasks))),('deadlines','Terminy',str(len(next_dates)+appointments_count)),
             ('evidence','Dowody',str(len(assertions))),('strategy','Strategia',''),('hearing','Rozprawa',''),
-            ('finances','Finanse',str(len(claims))),('people','Osoby',str(len(shown_people))),
+            ('finances','Finanse',str(len(claims))),('billing','Rozliczenia klienta',''),('people','Osoby',str(len(shown_people))),
             ('relations','Powiązania',str(relation_count)),('notes','Notatki',str(len(notes))),
         ]
         tab_nav=''.join(f"<a class='case-tab {'active' if tab==key else ''}' href='/case/{cid}?tab={key}'>{label}{f'<span>{count}</span>' if count else ''}</a>" for key,label,count in tab_meta)
@@ -844,6 +844,9 @@ class CasesHTTPMixin:
               <section class='hearing-block'><h3>Kluczowe twierdzenia i dowody</h3><ul>{key_evidence}</ul></section>
               <div class='hearing-columns'>{block('Wnioski do zgłoszenia','motions_to_make')}{block('Pytania do świadków / stron','witness_questions')}{block('Ryzyka','risks')}{block('Czego pilnować','watchouts')}</div>
               <section class='hearing-block'><h3>Podstawy prawne</h3><p>{esc(law)}</p></section></section>"""
+
+        elif tab=='billing':
+            content=self.billing_panel(cid,qs)
 
         elif tab=='finances':
             totals={k:sum(int(x[k] or 0) for x in claims) for k in ('principal_cents','interest_cents','costs_cents','paid_cents','awarded_cents','settlement_cents')}
