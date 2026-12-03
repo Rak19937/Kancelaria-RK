@@ -95,6 +95,7 @@ class BillingHTTPMixin:
         def ta(name,label,value): return f'<label>{esc(label)}<textarea name="{name}" maxlength="4000">{esc(value)}</textarea></label>'
         links=' '.join(f'<a class="btn {"primary" if k==stage else ""}" href="/case/{cid}?tab=billing&amp;stage={k}">{esc(v)}</a>' for k,v in b.STAGES.items())
         out=[f'<section class="case-tab-content"><h2>Wynagrodzenie i rozliczenia</h2><p>{links}</p><p class="muted">Osobne rozliczenie każdego etapu. Dane finansowe są odrębne od roszczeń. Kwoty umowne podawaj netto; wpłaty i raty w kwotach faktycznych (brutto).</p>']
+        out.append(self.cb_case_links(cid))
         cards=[('Wynagrodzenie netto',z['net']),('VAT',z['vat']),('Wynagrodzenie brutto',z['gross']),('Wartość pracy',z['value']),('Wpłacono',z['paid']),('Saldo (ujemne = nadpłata)',z['balance']),('Zaległe raty',z['overdue']),('Efektywna stawka netto/h',z['effective']),('Netto minus wpisane koszty własne',z['margin']),('Stawka minimalna – szacunek',b.minimum(t)),('Limit podwyższenia – szacunek',b.estimate_limit(t)),('Niezwrócona część honorarium (jeśli wniosek uwzględniony)',max(0,z['gross']-t['claim']))]
         out.append('<div class="workspace-kpi-grid money-grid">'+''.join(f'<div class="workspace-kpi"><span>{esc(k)}</span><b>{esc(b.money(v))}</b></div>' for k,v in cards)+'</div>')
         if z['overdue']: out.append('<div class="notice"><b>Uwaga: występują przeterminowane raty.</b></div>')

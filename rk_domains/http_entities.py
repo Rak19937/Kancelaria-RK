@@ -63,6 +63,7 @@ class EntitiesHTTPMixin:
         if not e: return self.send_error(404)
         rows=''.join(f"<tr><td><a class='case-link' href='/case/{x['case_id']}'>{esc(primary_signature_text(x['case_id'],x['signature'],x['internal_signature']))}</a><div class='small'>{esc(x['title'])}</div></td><td>{esc(x['role'])}</td><td>{badge(x['status'])}</td></tr>" for x in links) or '<tr><td colspan=3>Podmiot nie jest jeszcze przypisany do spraw.</td></tr>'
         body=f"""<div class='topbar'><div><h1>{esc(entity_display(e))}</h1><div class='sub'>{'Osoba' if e['entity_type']=='person' else 'Firma / podmiot'}</div></div><a class='btn primary' href='/entity/{eid}/edit'>Edytuj</a></div><div class='grid'><div class='card span5'><h2>Dane</h2><table><tr><th>PESEL</th><td>{esc(e['pesel']) or '—'}</td></tr><tr><th>NIP</th><td>{esc(e['nip']) or '—'}</td></tr><tr><th>KRS</th><td>{esc(e['krs']) or '—'}</td></tr><tr><th>E-mail</th><td>{esc(e['email']) or '—'}</td></tr><tr><th>Telefon</th><td>{esc(e['phone']) or '—'}</td></tr><tr><th>Adres</th><td>{esc(e['address']) or '—'}</td></tr><tr><th>Notatki</th><td>{esc(e['notes']) or '—'}</td></tr></table></div><div class='card span7'><h2>Występowanie w sprawach</h2><table><tr><th>Sprawa</th><th>Rola</th><th>Status</th></tr>{rows}</table></div></div>"""
+        body+=f'<div class="card"><a class="btn primary" href="/billing/clients/{eid}">Rozliczenia klienta / zestawienia okresowe</a></div>'
         self.send_html(layout(entity_display(e),body,'entities'))
 
 

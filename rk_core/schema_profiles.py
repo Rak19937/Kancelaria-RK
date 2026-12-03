@@ -97,4 +97,12 @@ PROFILE_335 = {**PROFILE_334,
     'case_billing_time': frozenset('entry_id stage court_label'.split()),
     'case_billing_history': frozenset('id case_id stage action payload actor created_at'.split()),
 }
-PROFILES = {332: PROFILE_332, 333: PROFILE_333, 334: PROFILE_334, 335: PROFILE_335}
+PROFILE_336 = {**PROFILE_335,
+    'billing_clients': frozenset('entity_id cycle rate revision'.split()),
+    'billing_client_cases': frozenset('entity_id case_id'.split()),
+    'billing_client_entries': frozenset('entry_id entity_id client_label vat'.split()),
+    'billing_periods': frozenset('id entity_id date_from date_to status invoice payload actor created_at void_reason'.split()),
+    'billing_period_locks': frozenset('entry_id period_id'.split()),
+    'billing_team_requests': frozenset('token user_id entry_id'.split()),
+}
+PROFILES = {332: PROFILE_332, 333: PROFILE_333, 334: PROFILE_334, 335: PROFILE_335, 336: PROFILE_336}
