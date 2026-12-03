@@ -26,7 +26,11 @@ try:
     app.stop_worker()
     with app.db() as con:
         assert con.execute("SELECT name FROM sqlite_master WHERE name='rk_ocr_jobs'").fetchone()
-        assert con.execute('PRAGMA user_version').fetchone()[0] == 334
+        assert con.execute('PRAGMA user_version').fetchone()[0] == app.SCHEMA_VERSION
+        assert con.execute("SELECT name FROM sqlite_master WHERE name='case_billing_terms'").fetchone()
+        assert con.execute("SELECT name FROM sqlite_master WHERE name='case_billing_items'").fetchone()
+        assert con.execute("SELECT name FROM sqlite_master WHERE name='case_billing_time'").fetchone()
+        assert con.execute("SELECT name FROM sqlite_master WHERE name='case_billing_history'").fetchone()
     raw,name=app.create_data_snapshot_zip()
     with zipfile.ZipFile(io.BytesIO(raw)) as z: assert 'sprawnik.sqlite3' in z.namelist()
 finally:
