@@ -3,907 +3,6 @@
   "base_commit": "7556264cc2c5a90851cea6f3f4b45a5cd36253e8",
   "scope": "162 legacy SQL findings + 48 AST findings + 39 non-SQL findings; explicit revalidation of exact 95 SQL sites",
   "files": {
-    "TEST_DEV22_RECOVERY.py": {
-      "source_sha256": "a113b8a972f7d30dd84d8771477f2f71ff199f2b5542c80e21bae6e401a79ebb",
-      "sites": [
-        {
-          "line": 156,
-          "column": 59,
-          "sql_start": 156,
-          "sql_end": 156,
-          "fingerprint": "a47c1de3151c381cae9b6c51bcb0b6afe77de15af09f5239a887bb5a5ef88590",
-          "legacy_ids": [
-            6
-          ],
-          "reason": "Test migracji: dwie nazwy tabel z literalnej krotki; DDL jest stałe."
-        }
-      ]
-    },
-    "TEST_REFACTOR_HTTP.py": {
-      "source_sha256": "c7d266d05a34ff3c890cbd7844ed457d8a0101102542f135f623aa0e8b41e593",
-      "sites": [
-        {
-          "line": 50,
-          "column": 20,
-          "sql_start": 50,
-          "sql_end": 50,
-          "fingerprint": "3ee5e84a2bc4631909aa415517cbef159fc3dcbb733523246ab27338adaf3519",
-          "legacy_ids": [
-            10
-          ],
-          "reason": "Test OCR: nazwy tabel z literalnej listy par; identyfikator przekazany jako parametr."
-        }
-      ]
-    },
-    "app.py": {
-      "source_sha256": "ac632b80a49a4d679f20fcb67ef3fb5b6cdf6a74d080c0fbf4ee6090e6284df9",
-      "sites": [
-        {
-          "line": 239,
-          "column": 37,
-          "sql_start": 239,
-          "sql_end": 239,
-          "fingerprint": "204ec525e70261357e824a3fd313b7f69edf5ac031c9c98eedee90f29489f0a9",
-          "legacy_ids": [
-            25
-          ],
-          "reason": "Nazwy tabel z literalnego słownika wag albo krotki core_tables; metadane służą wyłącznie do sprawdzenia istnienia."
-        },
-        {
-          "line": 271,
-          "column": 51,
-          "sql_start": 271,
-          "sql_end": 271,
-          "fingerprint": "204ec525e70261357e824a3fd313b7f69edf5ac031c9c98eedee90f29489f0a9",
-          "legacy_ids": [
-            26
-          ],
-          "reason": "Nazwy tabel z literalnego słownika wag albo krotki core_tables; metadane służą wyłącznie do sprawdzenia istnienia."
-        },
-        {
-          "line": 290,
-          "column": 42,
-          "sql_start": 290,
-          "sql_end": 290,
-          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
-          "reason": "Akceptacja w zakresie SQL: Tabela pochodzi z literalnej krotki candidates; metadane tylko potwierdzają istnienie.",
-          "legacy_ids": [],
-          "hf1_review_id": 5,
-          "category": "Identyfikatory/PRAGMA"
-        },
-        {
-          "line": 292,
-          "column": 30,
-          "sql_start": 292,
-          "sql_end": 292,
-          "fingerprint": "a644a4c73fa6517ec8338f642a3026cf51d10cabadb3832c0b0c8679d9c79ed3",
-          "legacy_ids": [
-            27
-          ],
-          "reason": "Tabela i kolumna pochodzą ze stałej krotki par candidates; sprawdzane istnienie kolumny."
-        },
-        {
-          "line": 2068,
-          "column": 8,
-          "sql_start": 2068,
-          "sql_end": 2068,
-          "fingerprint": "93ddfa5fe0ee918c7e065579bdd21e728a580a49e635c1464ffbb2eea0c5ed30",
-          "legacy_ids": [
-            28
-          ],
-          "reason": "Tabela z zamkniętego słownika TRASH_TABLES; ID parametryzowane."
-        },
-        {
-          "line": 2085,
-          "column": 4,
-          "sql_start": 2085,
-          "sql_end": 2085,
-          "fingerprint": "9a2eef39deb18d0744f1ccd10391cdc5a212c642e12856075f01fdca8fab65d1",
-          "legacy_ids": [
-            29
-          ],
-          "reason": "Tabela z zamkniętego słownika TRASH_TABLES; ID parametryzowane."
-        },
-        {
-          "line": 2097,
-          "column": 29,
-          "sql_start": 2097,
-          "sql_end": 2097,
-          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
-          "reason": "Akceptacja w zakresie SQL: Tabela pochodzi z TRASH_TABLES, nie bezpośrednio z payload_json.",
-          "legacy_ids": [],
-          "hf1_review_id": 6,
-          "category": "Identyfikatory/PRAGMA"
-        },
-        {
-          "line": 2100,
-          "column": 24,
-          "sql_start": 2100,
-          "sql_end": 2100,
-          "fingerprint": "c1e9683e00f394c93e140601defe5cabe2c9ea055889b5e5b308b9a009272b52",
-          "legacy_ids": [
-            30
-          ],
-          "reason": "Tabela z zamkniętego słownika TRASH_TABLES; ID parametryzowane."
-        },
-        {
-          "line": 2117,
-          "column": 12,
-          "sql_start": 2117,
-          "sql_end": 2117,
-          "fingerprint": "81ac64740ac94d6ea56c7284d58d71772696fc361d7fb14946c94ba8a4dbea85",
-          "reason": "Akceptacja w zakresie SQL: Stała krotka version_cols; wartości dokumentu przekazywane w parametrach.",
-          "legacy_ids": [],
-          "hf1_review_id": 7,
-          "category": "Parametry/kolumny"
-        },
-        {
-          "line": 2703,
-          "column": 22,
-          "sql_start": 2703,
-          "sql_end": 2703,
-          "fingerprint": "9f8cf5bdd0e30591b71104048e35b0e03e8226b304048420ef2cc6085109ed80",
-          "legacy_ids": [
-            33
-          ],
-          "reason": "Nazwy tabel i kolumn pochodzą ze stałej listy mapping; ID konwertowane na int i parametryzowane."
-        },
-        {
-          "line": 3394,
-          "column": 31,
-          "sql_start": 3394,
-          "sql_end": 3394,
-          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
-          "reason": "Akceptacja w zakresie SQL: Filtry audytu: stałe klauzule SQL; wyszukiwanie LIKE i ID w params.",
-          "legacy_ids": [],
-          "hf1_review_id": 8,
-          "category": "Stałe klauzule"
-        }
-      ]
-    },
-    "http_backups.py": {
-      "source_sha256": "1f78b022fca619a9608e5b98f421d7ff534ffeb086680abbe7db29277338f7a8",
-      "sites": [
-        {
-          "line": 167,
-          "column": 34,
-          "sql_start": 167,
-          "sql_end": 167,
-          "fingerprint": "bb16aae12f42b0f5ddae757747ebd0d54f7f827c1c1357bd9275361b6613475a",
-          "legacy_ids": [
-            37
-          ],
-          "reason": "Kopia modułu HTTP w katalogu głównym; identyczny blob z aktywnym rk_domains/http_backups.py. Nazwy tabel literalne. Nie przesądzono braku zależności kopii."
-        }
-      ]
-    },
-    "rk_case_categories.py": {
-      "source_sha256": "b5ec91229271c15963729ca6a783826688e49410672aa39eb6b6d59f6633e0ed",
-      "sites": [
-        {
-          "line": 71,
-          "column": 29,
-          "sql_start": 71,
-          "sql_end": 71,
-          "fingerprint": "24887ebe95c95e69278832bc7c226f9441de5fc14ee401ac43bb94f0e2705d41",
-          "legacy_ids": [
-            41
-          ],
-          "reason": "Dynamicznie generowana jest tylko lista znaków ?; wartości ID przekazane w oddzielnej liście."
-        },
-        {
-          "line": 99,
-          "column": 9,
-          "sql_start": 99,
-          "sql_end": 101,
-          "fingerprint": "aaa1e3a0faa1d95cd5e240c67fbc93c3a0fa5b36eca0bf008136e8949fa08d36",
-          "reason": "Akceptacja w zakresie SQL: Lista placeholderów ? z liczby ID, ID konwertowane na int i wiązane.",
-          "legacy_ids": [],
-          "hf1_review_id": 9,
-          "category": "Parametry/kolumny"
-        }
-      ]
-    },
-    "rk_caseflow.py": {
-      "source_sha256": "3ceb78157e9b85b22965e2a746411a8ca9b6f5270f07f1e81a19976d92a6617d",
-      "sites": [
-        {
-          "line": 109,
-          "column": 13,
-          "sql_start": 109,
-          "sql_end": 117,
-          "fingerprint": "bffc1024b678f317aabb1eac87975b4b40c07007c1ed7c4e29ddbf8ce8e07a55",
-          "reason": "Akceptacja w zakresie SQL: Lista placeholderów ? dla porcji do 400 identyfikatorów; wartości wiązane.",
-          "legacy_ids": [],
-          "hf1_review_id": 10,
-          "category": "Parametry/kolumny"
-        },
-        {
-          "line": 252,
-          "column": 18,
-          "sql_start": 252,
-          "sql_end": 252,
-          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
-          "reason": "Akceptacja w zakresie SQL: SQL z literalnych fragmentów, wyszukiwany tekst w params.",
-          "legacy_ids": [],
-          "hf1_review_id": 11,
-          "category": "Stałe klauzule"
-        },
-        {
-          "line": 316,
-          "column": 18,
-          "sql_start": 316,
-          "sql_end": 316,
-          "fingerprint": "6ccb360443ce5a2d85ecab5d1b467cd6a006ca60092373b4f9f3938849dd2ed5",
-          "reason": "Akceptacja w zakresie SQL: SQL z literalnych fragmentów, wyszukiwany tekst w args.",
-          "legacy_ids": [],
-          "hf1_review_id": 12,
-          "category": "Stałe klauzule"
-        },
-        {
-          "line": 415,
-          "column": 26,
-          "sql_start": 415,
-          "sql_end": 415,
-          "fingerprint": "b8078b74ee44e415405e5fe2c4b9cbfa318b3b3b37985a3df8975bb7a3d51494",
-          "legacy_ids": [
-            43
-          ],
-          "reason": "Dynamiczna lista znaków ?; ID spraw i zadania przekazywane w parametrach."
-        },
-        {
-          "line": 416,
-          "column": 25,
-          "sql_start": 416,
-          "sql_end": 416,
-          "fingerprint": "6a627941a2e664a6f075bc2c35a57ec45d576580edf48945c68dd81d8713b3b5",
-          "legacy_ids": [
-            44
-          ],
-          "reason": "Dynamiczna lista znaków ?; ID spraw i zadania przekazywane w parametrach."
-        }
-      ]
-    },
-    "rk_core/draft_integrity.py": {
-      "source_sha256": "8800fe606aa5bf5280c31a02759bd20c0536adc2cdc3723c0af95d38c70ce2dd",
-      "sites": [
-        {
-          "line": 26,
-          "column": 28,
-          "sql_start": 26,
-          "sql_end": 26,
-          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
-          "reason": "Akceptacja w zakresie SQL: Stałe nazwy writing_projects i draft_versions.",
-          "legacy_ids": [],
-          "hf1_review_id": 16,
-          "category": "Identyfikatory/PRAGMA"
-        },
-        {
-          "line": 28,
-          "column": 12,
-          "sql_start": 28,
-          "sql_end": 28,
-          "fingerprint": "8e40fffadd067298ba8411c90af53aa0af2975a539953de5faa2edfdada212f6",
-          "legacy_ids": [
-            46
-          ],
-          "reason": "Migracja operuje na dwóch stałych nazwach tabel; wartości hasha i ID parametryzowane w UPDATE."
-        },
-        {
-          "line": 29,
-          "column": 23,
-          "sql_start": 29,
-          "sql_end": 29,
-          "fingerprint": "8fc62512b810df0ec952996dcd5dd0804cd0c1eae44ae8127f904bd6cd70ac88",
-          "legacy_ids": [
-            47
-          ],
-          "reason": "Migracja operuje na dwóch stałych nazwach tabel; wartości hasha i ID parametryzowane w UPDATE."
-        },
-        {
-          "line": 30,
-          "column": 16,
-          "sql_start": 30,
-          "sql_end": 30,
-          "fingerprint": "a82e9d0fb3219073520f37414e20822b8a88e1e06193659696d06c52069f7d60",
-          "legacy_ids": [
-            48
-          ],
-          "reason": "Migracja operuje na dwóch stałych nazwach tabel; wartości hasha i ID parametryzowane w UPDATE."
-        },
-        {
-          "line": 31,
-          "column": 19,
-          "sql_start": 31,
-          "sql_end": 31,
-          "fingerprint": "ae8268358c5c3df70fb9206f8b9795689ca46850d68a707d1503ef0ffb062f23",
-          "legacy_ids": [
-            49
-          ],
-          "reason": "Migracja operuje na dwóch stałych nazwach tabel; wartości hasha i ID parametryzowane w UPDATE."
-        }
-      ]
-    },
-    "rk_core/file_transactions.py": {
-      "source_sha256": "c05463da552d8333609e8a9bd243c748a560129e09a4b7d70e3dea27afb7eaaf",
-      "sites": [
-        {
-          "line": 35,
-          "column": 19,
-          "sql_start": 35,
-          "sql_end": 35,
-          "fingerprint": "ac386dd532d5ee0027e26a4357aa6bdb5fe5636be0e164506cc29ed40aa5eeb2",
-          "legacy_ids": [
-            50
-          ],
-          "reason": "Nazwy tabel z literalnej krotki, rel jako parametr zapytania."
-        }
-      ]
-    },
-    "rk_core/schema.py": {
-      "source_sha256": "2f2697178a8045fefd36659fcc3d071f1b1eb82eb3c2b5275bb77f2d8fbd4bea",
-      "sites": [
-        {
-          "line": 308,
-          "column": 38,
-          "sql_start": 308,
-          "sql_end": 308,
-          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
-          "reason": "Akceptacja w zakresie SQL: ensure_columns lokalny helper, wywoływany z literalnymi nazwami tabel.",
-          "legacy_ids": [],
-          "hf1_review_id": 17,
-          "category": "Identyfikatory/PRAGMA"
-        },
-        {
-          "line": 311,
-          "column": 20,
-          "sql_start": 311,
-          "sql_end": 311,
-          "fingerprint": "66192979ad709e94fb455b1348cf39a4c26a8cf67ba22b44f4e3dcbed0418d5e",
-          "legacy_ids": [
-            51
-          ],
-          "reason": "Lokalny helper migracji ensure_columns, wywołania z literalnymi nazwami tabel, kolumn i deklaracjami DDL."
-        },
-        {
-          "line": 430,
-          "column": 12,
-          "sql_start": 430,
-          "sql_end": 430,
-          "fingerprint": "8210ff3e9e0c71f03fd09722ccfdb8c63baed942a3cf19bfe8dcef6d3f2bf3a9",
-          "legacy_ids": [
-            52
-          ],
-          "reason": "Usuwanie triggerów ze stałej listy nazw historycznych."
-        },
-        {
-          "line": 477,
-          "column": 8,
-          "sql_start": 477,
-          "sql_end": 477,
-          "fingerprint": "a74c034b11c1b22a4c8cd703017d0faefa100a8aefb38ea6d46c45c0e2d051a0",
-          "reason": "Akceptacja w zakresie SQL: APPLICATION_ID to stała liczbowa 0x524B4341.",
-          "legacy_ids": [],
-          "hf1_review_id": 18,
-          "category": "Identyfikatory/PRAGMA"
-        },
-        {
-          "line": 479,
-          "column": 8,
-          "sql_start": 479,
-          "sql_end": 479,
-          "fingerprint": "73fe5931e0c3cc62fab2cb67a4e9eaa9e74c0fcb8a84ba12a54eda0d3cf4a59d",
-          "reason": "Akceptacja w zakresie SQL: W bieżącym wywołaniu initialize_database schema_version=SCHEMA_VERSION, stała 334; akceptacja zależy od wywołania.",
-          "legacy_ids": [],
-          "hf1_review_id": 19,
-          "category": "Identyfikatory/PRAGMA"
-        }
-      ]
-    },
-    "rk_core/snapshot_consistency.py": {
-      "source_sha256": "cb8b902f3c20813ed72848c725710a847fc38788f7e60f9fe7ea09791f1495fb",
-      "sites": [
-        {
-          "line": 23,
-          "column": 26,
-          "sql_start": 23,
-          "sql_end": 23,
-          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
-          "reason": "Akceptacja w zakresie SQL: Wewnętrzny helper _columns, wywołania z nazwami tabel zdefiniowanymi w kodzie.",
-          "legacy_ids": [],
-          "hf1_review_id": 24,
-          "category": "Identyfikatory/PRAGMA"
-        },
-        {
-          "line": 32,
-          "column": 19,
-          "sql_start": 32,
-          "sql_end": 32,
-          "fingerprint": "1ca34d110e69d54ca432527f53988998c4fc8236592b33fa10ac7572cd9a610f",
-          "legacy_ids": [
-            53,
-            54,
-            55,
-            56
-          ],
-          "reason": "Stały szablon SQL: hash zastępowany wyłącznie przez literal file_hash albo pusty literał SQL; nazwy tabel stałe."
-        },
-        {
-          "line": 87,
-          "column": 19,
-          "sql_start": 87,
-          "sql_end": 87,
-          "fingerprint": "57387e4615d40b1c46fb7f7305370a2f002986250572e4b1541524894b385825",
-          "legacy_ids": [
-            57
-          ],
-          "reason": "Kontrola sum plików w dwóch tabelach z literalnej krotki; brak interpolacji danych użytkownika."
-        }
-      ]
-    },
-    "rk_core/sync_atomic.py": {
-      "source_sha256": "96f8d7e35ae3d64e9777e1924f202dce5ff8cd851e59262e806b082cb0bdd32f",
-      "sites": [
-        {
-          "line": 182,
-          "column": 40,
-          "sql_start": 182,
-          "sql_end": 182,
-          "fingerprint": "503ffebf475682e21d85b4ca2771ebb9dd034c4fd23b952ea2f42f4b4f061675",
-          "reason": "Akceptacja w zakresie SQL: Nazwa PRAGMA z literalnej krotki user_version, application_id, encoding.",
-          "legacy_ids": [],
-          "hf1_review_id": 25,
-          "category": "Identyfikatory/PRAGMA"
-        },
-        {
-          "line": 192,
-          "column": 22,
-          "sql_start": 192,
-          "sql_end": 192,
-          "fingerprint": "abc549980243c0fed6e45dbe9361d6d19ba45fe2cfae2497839619d7c82e77f1",
-          "legacy_ids": [
-            58
-          ],
-          "reason": "Identyfikatory z metadanych SQLite cytowane z podwojeniem cudzysłowów; połączenie tylko do odczytu."
-        },
-        {
-          "line": 194,
-          "column": 36,
-          "sql_start": 194,
-          "sql_end": 194,
-          "fingerprint": "d3466504416a189f500102502bb7950fa9b3447818e6e00e46f76c940108243d",
-          "reason": "Akceptacja w zakresie SQL: Nazwa tabeli z metadanych SQLite prawidłowo cytowana; połączenie tylko do odczytu.",
-          "legacy_ids": [],
-          "hf1_review_id": 26,
-          "category": "Identyfikatory/PRAGMA"
-        },
-        {
-          "line": 196,
-          "column": 21,
-          "sql_start": 196,
-          "sql_end": 196,
-          "fingerprint": "baef8c0a8d7e8f2f52a7071bba885c4db55150d30025b04694256409064c4e9b",
-          "legacy_ids": [
-            59
-          ],
-          "reason": "Identyfikatory z metadanych SQLite cytowane z podwojeniem cudzysłowów; połączenie tylko do odczytu."
-        }
-      ]
-    },
-    "rk_correspondence.py": {
-      "source_sha256": "1c8444000e52affdda978126ba2f5857f34d5f828818d14213d89605fba7bbcb",
-      "sites": [
-        {
-          "line": 158,
-          "column": 19,
-          "sql_start": 158,
-          "sql_end": 158,
-          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
-          "reason": "Akceptacja w zakresie SQL: Filtry korespondencji to literalne klauzule; wartości w params.",
-          "legacy_ids": [],
-          "hf1_review_id": 27,
-          "category": "Stałe klauzule"
-        },
-        {
-          "line": 367,
-          "column": 20,
-          "sql_start": 367,
-          "sql_end": 368,
-          "fingerprint": "fb8d97230aae041407144c8b3df8da24b12459c5bda1ffb00927d4df8d421ad0",
-          "legacy_ids": [
-            64
-          ],
-          "reason": "Kolumny z literalnej krotki cols; wartości oraz ID przekazywane jako parametry."
-        },
-        {
-          "line": 375,
-          "column": 20,
-          "sql_start": 375,
-          "sql_end": 376,
-          "fingerprint": "10623be21d55e98bc9578b8880d39f5b843867ebbda1c2b36afd863d3d263d1f",
-          "reason": "Akceptacja w zakresie SQL: Stała krotka cols, placeholdery z liczby kolumn, wartości wiązane.",
-          "legacy_ids": [],
-          "hf1_review_id": 28,
-          "category": "Parametry/kolumny"
-        }
-      ]
-    },
-    "rk_dev7_stability.py": {
-      "source_sha256": "c4f5b7f7d1a2f6660d0f65916ebf9e8525dfd9bce435541e375ef545e9b94cae",
-      "sites": [
-        {
-          "line": 53,
-          "column": 18,
-          "sql_start": 53,
-          "sql_end": 53,
-          "fingerprint": "59b86cea47d4e25136b136735ce1a871451dc456660679a0a827b07347d2ee49",
-          "reason": "Akceptacja w zakresie SQL: Nazwa tabeli ze schematu ograniczona regexem fullmatch [A-Za-z_][A-Za-z0-9_]* i cytowana.",
-          "legacy_ids": [],
-          "hf1_review_id": 35,
-          "category": "Identyfikatory/PRAGMA"
-        },
-        {
-          "line": 57,
-          "column": 18,
-          "sql_start": 57,
-          "sql_end": 57,
-          "fingerprint": "701ee591f2fccee9276bdf4df010598771532c8b80d2cc71ffceff57369c556e",
-          "legacy_ids": [
-            68
-          ],
-          "reason": "Identyfikatory metadanych walidowane wyrażeniem regularnym i cytowane; case_id parametryzowane."
-        }
-      ]
-    },
-    "rk_domains/cases/repository.py": {
-      "source_sha256": "55ba8720401ebf38f935fcfde66911e73e2b6eeb9da93a1a51447c033116d0b2",
-      "sites": [
-        {
-          "line": 19,
-          "column": 13,
-          "sql_start": 19,
-          "sql_end": 19,
-          "fingerprint": "adb605027852630ebe2375e977c2db0d0af23ca8096c10cdaa611d72442ffee7",
-          "legacy_ids": [
-            72
-          ],
-          "reason": "Dynamiczna lista znaków ?; ID konwertowane do int, przekazywane parametrami w porcjach do 500."
-        }
-      ]
-    },
-    "rk_domains/http_backups.py": {
-      "source_sha256": "f460bbd92178ee51cb50b8f37cd4c70ae916965e0b01bd0aced453525d5b4d27",
-      "sites": [
-        {
-          "line": 167,
-          "column": 34,
-          "sql_start": 167,
-          "sql_end": 167,
-          "fingerprint": "bb16aae12f42b0f5ddae757747ebd0d54f7f827c1c1357bd9275361b6613475a",
-          "legacy_ids": [
-            73
-          ],
-          "reason": "Nazwy tabel z literalnej krotki, diagnostyczny COUNT na kopii."
-        }
-      ]
-    },
-    "rk_domains/http_calendar.py": {
-      "source_sha256": "540f9a218b5898e4d8e78b011bb5237c92852ae25c498e7a4c1a956c9b513e77",
-      "sites": [
-        {
-          "line": 101,
-          "column": 21,
-          "sql_start": 102,
-          "sql_end": 102,
-          "fingerprint": "0ac84f30cd25e7e826cca576738728aca2e729019b62f712a7eaa99f45d7e709",
-          "legacy_ids": [
-            74
-          ],
-          "reason": "Wybór wyłącznie stałej klauzuli AND ...=? lub pustego tekstu; daty i filtr sprawy w parametrach, filtr konwertowany na int."
-        },
-        {
-          "line": 104,
-          "column": 20,
-          "sql_start": 105,
-          "sql_end": 109,
-          "fingerprint": "f38501764719e2d67f9afcfed35a32f8641fd89a6ea052a5fa6b27a713cf77e8",
-          "reason": "Akceptacja w zakresie SQL: Warunkowo dodawany wyłącznie literał AND t.case_id=? lub pusty tekst; daty i ID parametryzowane.",
-          "legacy_ids": [],
-          "hf1_review_id": 36,
-          "category": "Stałe klauzule"
-        },
-        {
-          "line": 111,
-          "column": 22,
-          "sql_start": 112,
-          "sql_end": 112,
-          "fingerprint": "2ed252187e64ffd006dd2ad720188bbbc86feb7d25fabeb14a76491fddebdb53",
-          "legacy_ids": [
-            75
-          ],
-          "reason": "Wybór wyłącznie stałej klauzuli AND ...=? lub pustego tekstu; daty i filtr sprawy w parametrach, filtr konwertowany na int."
-        },
-        {
-          "line": 115,
-          "column": 26,
-          "sql_start": 116,
-          "sql_end": 116,
-          "fingerprint": "35de6293ede08d0726f1a4911f2a1d1bd431ad111f8cc108a201b79d6dc52fe6",
-          "legacy_ids": [
-            76
-          ],
-          "reason": "Wybór wyłącznie stałej klauzuli AND ...=? lub pustego tekstu; daty i filtr sprawy w parametrach, filtr konwertowany na int."
-        },
-        {
-          "line": 118,
-          "column": 25,
-          "sql_start": 119,
-          "sql_end": 119,
-          "fingerprint": "5e42ecd3d2fac6266d5abc78394ae2ec6691998c5f05b3cd4fa8af8b967cc821",
-          "legacy_ids": [
-            77
-          ],
-          "reason": "Wybór wyłącznie stałej klauzuli AND ...=? lub pustego tekstu; daty i filtr sprawy w parametrach, filtr konwertowany na int."
-        },
-        {
-          "line": 121,
-          "column": 27,
-          "sql_start": 122,
-          "sql_end": 122,
-          "fingerprint": "305525a456299c171480a2be9fd8ded2ea16c3e57e03fed16cab507941dfd8ef",
-          "legacy_ids": [
-            78
-          ],
-          "reason": "Wybór wyłącznie stałej klauzuli AND ...=? lub pustego tekstu; daty i filtr sprawy w parametrach, filtr konwertowany na int."
-        }
-      ]
-    },
-    "rk_domains/http_cases.py": {
-      "source_sha256": "e57dcf905f07b4f891bdc499817ce4d0c6d862d0dacb275e780f3d36a9a3bc19",
-      "sites": [
-        {
-          "line": 209,
-          "column": 17,
-          "sql_start": 209,
-          "sql_end": 209,
-          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
-          "reason": "Akceptacja w zakresie SQL: Wyszukiwanie spraw: stałe filtry; wartości w params, sortowanie stałe.",
-          "legacy_ids": [],
-          "hf1_review_id": 37,
-          "category": "Stałe klauzule"
-        },
-        {
-          "line": 428,
-          "column": 12,
-          "sql_start": 429,
-          "sql_end": 432,
-          "fingerprint": "d93aadb0c8740f8b73bc731c9dba311c38f7a10ae27cf9f4c32135433dd0923b",
-          "legacy_ids": [
-            88
-          ],
-          "reason": "Kolumny ze stałej krotki fields, dynamiczne jedynie nazwy stałych pól i placeholdery; wartości parametryzowane."
-        },
-        {
-          "line": 540,
-          "column": 16,
-          "sql_start": 540,
-          "sql_end": 540,
-          "fingerprint": "020aa10495a7c6cbbf968fcf2a1fc14ffa70d22d1da39818f7c18d9fecffd63d",
-          "legacy_ids": [
-            89
-          ],
-          "reason": "Klucze z _claim_values: jawnie zdefiniowany słownik o stałych kluczach; wartości formularza parametryzowane."
-        },
-        {
-          "line": 553,
-          "column": 12,
-          "sql_start": 553,
-          "sql_end": 553,
-          "fingerprint": "7477967847d482e46348e42234cd064c245fcb5d4c5817d98c32ec4138404487",
-          "legacy_ids": [
-            90
-          ],
-          "reason": "Klucze z _claim_values: jawnie zdefiniowany słownik o stałych kluczach; wartości formularza parametryzowane."
-        },
-        {
-          "line": 2104,
-          "column": 40,
-          "sql_start": 2104,
-          "sql_end": 2104,
-          "fingerprint": "406e498920d1bdb8b06eb863985d5e75d9589597d069b664f1b25dc9cc35ebe7",
-          "legacy_ids": [
-            125
-          ],
-          "reason": "Nazwy kolumn z literalnej krotki pesel/nip/krs; wartość importowana parametryzowana."
-        },
-        {
-          "line": 2151,
-          "column": 16,
-          "sql_start": 2151,
-          "sql_end": 2151,
-          "fingerprint": "88d285bddea6559cbfe5e65e87edbdcbf60030c44b9b77701693cce73c9e0bf6",
-          "legacy_ids": [
-            126
-          ],
-          "reason": "Stała krotka fields i placeholdery; wartości z importu parametryzowane."
-        }
-      ]
-    },
-    "rk_domains/http_entities.py": {
-      "source_sha256": "5982c3703a1f363a898bd3ab9728bc28a4ba4dcb2c89c9f9e4c33c1eaff64d0a",
-      "sites": [
-        {
-          "line": 29,
-          "column": 27,
-          "sql_start": 29,
-          "sql_end": 29,
-          "fingerprint": "3971a819448ea771328caad4c069c9f6d49d1769d1879974683f77aeab2efaae",
-          "legacy_ids": [
-            137
-          ],
-          "reason": "Kolumny z literalnej listy pesel/nip/krs; wartości parametryzowane."
-        }
-      ]
-    },
-    "rk_domains/ocr/worker.py": {
-      "source_sha256": "1c9b0433e9309ad854caa51ee764e7cd6a425ae1b784c05bafc4c731702e6819",
-      "sites": [
-        {
-          "line": 48,
-          "column": 12,
-          "sql_start": 48,
-          "sql_end": 49,
-          "fingerprint": "41659490092234dd0c3d14fca719025d82a426012c4f38087a372f1aa1e25057",
-          "legacy_ids": [
-            147,
-            148
-          ],
-          "reason": "Dwie linie tego samego CREATE TRIGGER. Tabela i rodzaj zadania pochodzą z literalnej listy dwóch par."
-        }
-      ]
-    },
-    "rk_domains/tasks/assignments.py": {
-      "source_sha256": "524bb2439522b137add938c9618f9054f16b27429a232ad2313df9a1a5dc5079",
-      "sites": [
-        {
-          "line": 16,
-          "column": 31,
-          "sql_start": 16,
-          "sql_end": 16,
-          "fingerprint": "eef756a2910f222cc577550a4ce3f01e303628aac1d17e26f96d74f0e46e54c0",
-          "legacy_ids": [
-            149
-          ],
-          "reason": "Dynamiczna lista znaków ?; ID konwertowane do int i przekazywane jako parametry."
-        },
-        {
-          "line": 34,
-          "column": 9,
-          "sql_start": 34,
-          "sql_end": 36,
-          "fingerprint": "3d4e950477912d92751b811de6139e786ae11905220b091180c805a8e5793d44",
-          "reason": "Akceptacja w zakresie SQL: Lista placeholderów ? z liczby ID, ID konwertowane na int i przekazywane osobno.",
-          "legacy_ids": [],
-          "hf1_review_id": 43,
-          "category": "Parametry/kolumny"
-        }
-      ]
-    },
-    "rk_sync.py": {
-      "source_sha256": "3f68d59a8ecd56a9d25cb298bbbd1c4c7c31a5118e634039db8e4d174dedb646",
-      "sites": [
-        {
-          "line": 269,
-          "column": 34,
-          "sql_start": 269,
-          "sql_end": 269,
-          "fingerprint": "ac032c573081798d718649874cc3e601d7475381c9bee1e1c57b5fd47faaa3c7",
-          "reason": "Akceptacja w zakresie SQL: qtable to prawidłowo cytowana nazwa tabeli z metadanych, z podwojonymi cudzysłowami.",
-          "legacy_ids": [],
-          "hf1_review_id": 46,
-          "category": "Identyfikatory/PRAGMA"
-        },
-        {
-          "line": 275,
-          "column": 23,
-          "sql_start": 275,
-          "sql_end": 275,
-          "fingerprint": "e0a0dacf93262c0090ff001400de7d69ebc3cd7346af96d27304e9277b51d499",
-          "legacy_ids": [
-            154
-          ],
-          "reason": "Nazwy tabel i kolumn z metadanych SQLite cytowane przez podwojenie cudzysłowów; brak interpolacji wartości rekordów."
-        },
-        {
-          "line": 278,
-          "column": 23,
-          "sql_start": 278,
-          "sql_end": 278,
-          "fingerprint": "0b6a7a864f902c39f836ad0f790a20f69f2c971f9709c82e190b249f7474a8d1",
-          "legacy_ids": [
-            155
-          ],
-          "reason": "Nazwy tabel i kolumn z metadanych SQLite cytowane przez podwojenie cudzysłowów; brak interpolacji wartości rekordów."
-        },
-        {
-          "line": 384,
-          "column": 47,
-          "sql_start": 384,
-          "sql_end": 384,
-          "fingerprint": "0a91bd06f1e66054a98176781ca772e6491e64d9839a33ed7cf74d1be97e1e87",
-          "reason": "Akceptacja w zakresie SQL: Formatowanie %s wstawia wyłącznie listę ?, klucze z LOCAL_SETTING_KEYS wiązane.",
-          "legacy_ids": [],
-          "hf1_review_id": 47,
-          "category": "Parametry/kolumny"
-        }
-      ]
-    },
-    "rk_ux6.py": {
-      "source_sha256": "d5ab7c082c6ac339dde1c12df5bf2a74e4da87e23a18b618b9ab22558364d518",
-      "sites": [
-        {
-          "line": 76,
-          "column": 17,
-          "sql_start": 76,
-          "sql_end": 76,
-          "fingerprint": "59b86cea47d4e25136b136735ce1a871451dc456660679a0a827b07347d2ee49",
-          "reason": "Akceptacja w zakresie SQL: Nazwa tabeli ze schematu walidowana regexem i cytowana; dalsza operacja ma odrębną politykę usuwania.",
-          "legacy_ids": [],
-          "hf1_review_id": 48,
-          "category": "Identyfikatory/PRAGMA"
-        },
-        {
-          "line": 86,
-          "column": 12,
-          "sql_start": 86,
-          "sql_end": 86,
-          "fingerprint": "2911dc087f09f4fd18de7b49dfb12d8fc03176e038bd4d09435db130909973a0",
-          "legacy_ids": [
-            156
-          ],
-          "reason": "Tabela ograniczona do prefiksów/listy, tabela i kolumna walidowane i cytowane; case_id parametryzowane. Ocena dotyczy SQL injection, nie zasad kasowania danych."
-        }
-      ]
-    },
-    "rk_workspace_plus.py": {
-      "source_sha256": "97ec12e45d5df24a00d8ba74da8121944f7416e70fe6f6e275aeef037049f08f",
-      "sites": [
-        {
-          "line": 352,
-          "column": 12,
-          "sql_start": 352,
-          "sql_end": 352,
-          "fingerprint": "e3d9d5638a7b37fb0d7ca1ae2f605730697e5cd369770f67df7c2a46c4742348",
-          "legacy_ids": [
-            161
-          ],
-          "reason": "Nazwy kolumn ze stałej krotki; wartości i ID z odtworzonego rekordu parametryzowane."
-        }
-      ]
-    },
-    "rk_core/sql_identifiers.py": {
-      "source_sha256": "2f7dbbe2fbed8ae60ef9a72658b5137a2ad1fb148d66e1003be2c5a101b6bbe9",
-      "sites": [
-        {
-          "line": 17,
-          "column": 30,
-          "sql_start": 17,
-          "sql_end": 17,
-          "fingerprint": "dfc500d5597d45699822338237a8df3dab2e745ecf07004503b47a711f895701",
-          "legacy_ids": [],
-          "reason": "Nowy helper: dozwolona tabela, cytowane identyfikatory; INSERT sprawdza politykę kolumn i schemat, wartości wiązane jako parametry."
-        },
-        {
-          "line": 34,
-          "column": 11,
-          "sql_start": 34,
-          "sql_end": 34,
-          "fingerprint": "d2bd09aa65a67d92b6ccbf1e4d43b7e434416740b910a521cae56b5c59dbde32",
-          "legacy_ids": [],
-          "reason": "Nowy helper: dozwolona tabela, cytowane identyfikatory; INSERT sprawdza politykę kolumn i schemat, wartości wiązane jako parametry."
-        }
-      ]
-    },
     "TEST_CASE_WORKSPACE.py": {
       "source_sha256": "8dc8ded7edc9e26791680d1fcd181c0514f6fb467435733bd77444365315caeb",
       "sites": [
@@ -914,9 +13,7 @@
           "sql_end": 37,
           "fingerprint": "c5e956d7fb0508abe2876847f84202d8fff283bd00182a085c1b871f1fb53a75",
           "reason": "Akceptacja w zakresie SQL: Wartość app.SCHEMA_VERSION jest stałą aplikacji; ustawienie PRAGMA w syntetycznym teście.",
-          "legacy_ids": [],
-          "hf1_review_id": 1,
-          "category": "Test"
+          "legacy_ids": []
         }
       ]
     },
@@ -930,9 +27,23 @@
           "sql_end": 10,
           "fingerprint": "f7248d9ba9abf8c4b9b3a05e915c1b9f0f10df9e7bab5b15e922f1c1a4c50a3e",
           "reason": "Akceptacja w zakresie SQL: Treść skryptu pochodzi z pliku tests_fixtures/rk_schema_332.sql w repozytorium, nie z danych klienta.",
-          "legacy_ids": [],
-          "hf1_review_id": 2,
-          "category": "Test"
+          "legacy_ids": []
+        }
+      ]
+    },
+    "TEST_DEV22_RECOVERY.py": {
+      "source_sha256": "a113b8a972f7d30dd84d8771477f2f71ff199f2b5542c80e21bae6e401a79ebb",
+      "sites": [
+        {
+          "line": 156,
+          "column": 59,
+          "sql_start": 156,
+          "sql_end": 156,
+          "fingerprint": "a47c1de3151c381cae9b6c51bcb0b6afe77de15af09f5239a887bb5a5ef88590",
+          "reason": "Test migracji: dwie nazwy tabel z literalnej krotki; DDL jest stałe.",
+          "legacy_ids": [
+            6
+          ]
         }
       ]
     },
@@ -946,9 +57,30 @@
           "sql_end": 44,
           "fingerprint": "d54faec099f75e4c5548965072cdc6aa93f17c038259c7e0e883cfb31461b22b",
           "reason": "Akceptacja w zakresie SQL: Liczby 7 i 1 z literalnej krotki; tymczasowe bazy.",
-          "legacy_ids": [],
-          "hf1_review_id": 3,
-          "category": "Test"
+          "legacy_ids": []
+        }
+      ]
+    },
+    "TEST_DEV3_CLEANUP_HOTFIX1.py": {
+      "source_sha256": "b64332ef2fbfff05741692e3bd699ae596d46c16474653da72f55230b8be91df",
+      "sites": [
+        {
+          "line": 23,
+          "column": 12,
+          "sql_start": 23,
+          "sql_end": 23,
+          "fingerprint": "7192a954da57f9e2090e4c4329baf8ec4295c01bc1b2d4519569fbf982404357",
+          "reason": "Synthetic test executes fixed repository fixture tests_fixtures/rk_schema_332.sql; not client input.",
+          "legacy_ids": []
+        },
+        {
+          "line": 123,
+          "column": 12,
+          "sql_start": 123,
+          "sql_end": 123,
+          "fingerprint": "a74c034b11c1b22a4c8cd703017d0faefa100a8aefb38ea6d46c45c0e2d051a0",
+          "reason": "Synthetic test sets application_id from application-owned constant APPLICATION_ID.",
+          "legacy_ids": []
         }
       ]
     },
@@ -962,14 +94,241 @@
           "sql_end": 40,
           "fingerprint": "2e13843806cb50d80bbfcc6583e24956375b63bbc76b8fc3cdd055ffdd491411",
           "reason": "Akceptacja w zakresie SQL: SCHEMA jest stałym tekstem DDL zdefiniowanym w module.",
-          "legacy_ids": [],
-          "hf1_review_id": 4,
-          "category": "Test"
+          "legacy_ids": []
+        }
+      ]
+    },
+    "TEST_REFACTOR_HTTP.py": {
+      "source_sha256": "c7d266d05a34ff3c890cbd7844ed457d8a0101102542f135f623aa0e8b41e593",
+      "sites": [
+        {
+          "line": 50,
+          "column": 20,
+          "sql_start": 50,
+          "sql_end": 50,
+          "fingerprint": "3ee5e84a2bc4631909aa415517cbef159fc3dcbb733523246ab27338adaf3519",
+          "reason": "Test OCR: nazwy tabel z literalnej listy par; identyfikator przekazany jako parametr.",
+          "legacy_ids": [
+            10
+          ]
+        }
+      ]
+    },
+    "app.py": {
+      "source_sha256": "45d7556358045c6673b9428f66a07b541472374001978ee9f1ada95580cd55f4",
+      "sites": [
+        {
+          "line": 239,
+          "column": 37,
+          "sql_start": 239,
+          "sql_end": 239,
+          "fingerprint": "204ec525e70261357e824a3fd313b7f69edf5ac031c9c98eedee90f29489f0a9",
+          "reason": "Nazwy tabel z literalnego słownika wag albo krotki core_tables; metadane służą wyłącznie do sprawdzenia istnienia.",
+          "legacy_ids": [
+            25
+          ]
+        },
+        {
+          "line": 271,
+          "column": 51,
+          "sql_start": 271,
+          "sql_end": 271,
+          "fingerprint": "204ec525e70261357e824a3fd313b7f69edf5ac031c9c98eedee90f29489f0a9",
+          "reason": "Nazwy tabel z literalnego słownika wag albo krotki core_tables; metadane służą wyłącznie do sprawdzenia istnienia.",
+          "legacy_ids": [
+            26
+          ]
+        },
+        {
+          "line": 290,
+          "column": 42,
+          "sql_start": 290,
+          "sql_end": 290,
+          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+          "reason": "Akceptacja w zakresie SQL: Tabela pochodzi z literalnej krotki candidates; metadane tylko potwierdzają istnienie.",
+          "legacy_ids": []
+        },
+        {
+          "line": 292,
+          "column": 30,
+          "sql_start": 292,
+          "sql_end": 292,
+          "fingerprint": "a644a4c73fa6517ec8338f642a3026cf51d10cabadb3832c0b0c8679d9c79ed3",
+          "reason": "Tabela i kolumna pochodzą ze stałej krotki par candidates; sprawdzane istnienie kolumny.",
+          "legacy_ids": [
+            27
+          ]
+        },
+        {
+          "line": 2071,
+          "column": 8,
+          "sql_start": 2071,
+          "sql_end": 2071,
+          "fingerprint": "93ddfa5fe0ee918c7e065579bdd21e728a580a49e635c1464ffbb2eea0c5ed30",
+          "reason": "Tabela z zamkniętego słownika TRASH_TABLES; ID parametryzowane.",
+          "legacy_ids": [
+            28
+          ]
+        },
+        {
+          "line": 2088,
+          "column": 4,
+          "sql_start": 2088,
+          "sql_end": 2088,
+          "fingerprint": "9a2eef39deb18d0744f1ccd10391cdc5a212c642e12856075f01fdca8fab65d1",
+          "reason": "Tabela z zamkniętego słownika TRASH_TABLES; ID parametryzowane.",
+          "legacy_ids": [
+            29
+          ]
+        },
+        {
+          "line": 2100,
+          "column": 29,
+          "sql_start": 2100,
+          "sql_end": 2100,
+          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+          "reason": "Akceptacja w zakresie SQL: Tabela pochodzi z TRASH_TABLES, nie bezpośrednio z payload_json.",
+          "legacy_ids": []
+        },
+        {
+          "line": 2103,
+          "column": 24,
+          "sql_start": 2103,
+          "sql_end": 2103,
+          "fingerprint": "c1e9683e00f394c93e140601defe5cabe2c9ea055889b5e5b308b9a009272b52",
+          "reason": "Tabela z zamkniętego słownika TRASH_TABLES; ID parametryzowane.",
+          "legacy_ids": [
+            30
+          ]
+        },
+        {
+          "line": 2120,
+          "column": 12,
+          "sql_start": 2120,
+          "sql_end": 2120,
+          "fingerprint": "81ac64740ac94d6ea56c7284d58d71772696fc361d7fb14946c94ba8a4dbea85",
+          "reason": "Akceptacja w zakresie SQL: Stała krotka version_cols; wartości dokumentu przekazywane w parametrach.",
+          "legacy_ids": []
+        },
+        {
+          "line": 2706,
+          "column": 22,
+          "sql_start": 2706,
+          "sql_end": 2706,
+          "fingerprint": "9f8cf5bdd0e30591b71104048e35b0e03e8226b304048420ef2cc6085109ed80",
+          "reason": "Nazwy tabel i kolumn pochodzą ze stałej listy mapping; ID konwertowane na int i parametryzowane.",
+          "legacy_ids": [
+            33
+          ]
+        },
+        {
+          "line": 3397,
+          "column": 31,
+          "sql_start": 3397,
+          "sql_end": 3397,
+          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+          "reason": "Akceptacja w zakresie SQL: Filtry audytu: stałe klauzule SQL; wyszukiwanie LIKE i ID w params.",
+          "legacy_ids": []
+        }
+      ]
+    },
+    "http_backups.py": {
+      "source_sha256": "1f78b022fca619a9608e5b98f421d7ff534ffeb086680abbe7db29277338f7a8",
+      "sites": [
+        {
+          "line": 167,
+          "column": 34,
+          "sql_start": 167,
+          "sql_end": 167,
+          "fingerprint": "bb16aae12f42b0f5ddae757747ebd0d54f7f827c1c1357bd9275361b6613475a",
+          "reason": "Kopia modułu HTTP w katalogu głównym; identyczny blob z aktywnym rk_domains/http_backups.py. Nazwy tabel literalne. Nie przesądzono braku zależności kopii.",
+          "legacy_ids": [
+            37
+          ]
+        }
+      ]
+    },
+    "rk_case_categories.py": {
+      "source_sha256": "b5ec91229271c15963729ca6a783826688e49410672aa39eb6b6d59f6633e0ed",
+      "sites": [
+        {
+          "line": 71,
+          "column": 29,
+          "sql_start": 71,
+          "sql_end": 71,
+          "fingerprint": "24887ebe95c95e69278832bc7c226f9441de5fc14ee401ac43bb94f0e2705d41",
+          "reason": "Dynamicznie generowana jest tylko lista znaków ?; wartości ID przekazane w oddzielnej liście.",
+          "legacy_ids": [
+            41
+          ]
+        },
+        {
+          "line": 99,
+          "column": 9,
+          "sql_start": 99,
+          "sql_end": 101,
+          "fingerprint": "aaa1e3a0faa1d95cd5e240c67fbc93c3a0fa5b36eca0bf008136e8949fa08d36",
+          "reason": "Akceptacja w zakresie SQL: Lista placeholderów ? z liczby ID, ID konwertowane na int i wiązane.",
+          "legacy_ids": []
+        }
+      ]
+    },
+    "rk_caseflow.py": {
+      "source_sha256": "3ceb78157e9b85b22965e2a746411a8ca9b6f5270f07f1e81a19976d92a6617d",
+      "sites": [
+        {
+          "line": 109,
+          "column": 13,
+          "sql_start": 109,
+          "sql_end": 117,
+          "fingerprint": "bffc1024b678f317aabb1eac87975b4b40c07007c1ed7c4e29ddbf8ce8e07a55",
+          "reason": "Akceptacja w zakresie SQL: Lista placeholderów ? dla porcji do 400 identyfikatorów; wartości wiązane.",
+          "legacy_ids": []
+        },
+        {
+          "line": 252,
+          "column": 18,
+          "sql_start": 252,
+          "sql_end": 252,
+          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+          "reason": "Akceptacja w zakresie SQL: SQL z literalnych fragmentów, wyszukiwany tekst w params.",
+          "legacy_ids": []
+        },
+        {
+          "line": 316,
+          "column": 18,
+          "sql_start": 316,
+          "sql_end": 316,
+          "fingerprint": "6ccb360443ce5a2d85ecab5d1b467cd6a006ca60092373b4f9f3938849dd2ed5",
+          "reason": "Akceptacja w zakresie SQL: SQL z literalnych fragmentów, wyszukiwany tekst w args.",
+          "legacy_ids": []
+        },
+        {
+          "line": 415,
+          "column": 26,
+          "sql_start": 415,
+          "sql_end": 415,
+          "fingerprint": "b8078b74ee44e415405e5fe2c4b9cbfa318b3b3b37985a3df8975bb7a3d51494",
+          "reason": "Dynamiczna lista znaków ?; ID spraw i zadania przekazywane w parametrach.",
+          "legacy_ids": [
+            43
+          ]
+        },
+        {
+          "line": 416,
+          "column": 25,
+          "sql_start": 416,
+          "sql_end": 416,
+          "fingerprint": "6a627941a2e664a6f075bc2c35a57ec45d576580edf48945c68dd81d8713b3b5",
+          "reason": "Dynamiczna lista znaków ?; ID spraw i zadania przekazywane w parametrach.",
+          "legacy_ids": [
+            44
+          ]
         }
       ]
     },
     "rk_core/database.py": {
-      "source_sha256": "8fd8ee8ec0fc5c36d1475d62a2e3148a1b05b78570ee2f6122ecfec0fe02570c",
+      "source_sha256": "0b7ce49393005726d44509d29517b5188f6917a4dfcdc87835b02e59ccd0b889",
       "sites": [
         {
           "line": 53,
@@ -978,9 +337,7 @@
           "sql_end": 53,
           "fingerprint": "982fb8839508a6ad8a208e7d29e6ed7044a11660cdc6d3a68a9a38171e9ffc8a",
           "reason": "Warunkowo: Wykonanie instrukcji wydzielonej ze skryptu migracji; bieżąca ścieżka initialize_database i jawne hooki przekazują skrypty źródłowe. Akceptacja zależna od wywołujących.",
-          "legacy_ids": [],
-          "hf1_review_id": 13,
-          "category": "Migracja"
+          "legacy_ids": []
         },
         {
           "line": 56,
@@ -989,30 +346,168 @@
           "sql_end": 56,
           "fingerprint": "982fb8839508a6ad8a208e7d29e6ed7044a11660cdc6d3a68a9a38171e9ffc8a",
           "reason": "Warunkowo: Końcowa instrukcja ze skryptu migracji; identyczna granica zaufania jak w linii 43.",
-          "legacy_ids": [],
-          "hf1_review_id": 14,
-          "category": "Migracja"
+          "legacy_ids": []
         }
       ]
     },
     "rk_core/db_identity.py": {
-      "source_sha256": "e242559b25816ce625e03bfc7886a0ebef1680c1181ae3812175ab98fa72107b",
+      "source_sha256": "5b88398b1bffe146b1adb3d74821fc336bec4ccbf22c88322fb4c87409e3bf99",
       "sites": [
         {
-          "line": 29,
+          "line": 34,
           "column": 69,
-          "sql_start": 29,
-          "sql_end": 29,
+          "sql_start": 34,
+          "sql_end": 34,
           "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
           "reason": "Akceptacja w zakresie SQL: Tabela z PROFILES albo CORE_COLUMNS, definiowanych w źródłach. Schemat zewnętrzny nie dostarcza tekstu identyfikatora.",
-          "legacy_ids": [],
-          "hf1_review_id": 15,
-          "category": "Identyfikatory/PRAGMA"
+          "legacy_ids": []
+        }
+      ]
+    },
+    "rk_core/draft_integrity.py": {
+      "source_sha256": "8800fe606aa5bf5280c31a02759bd20c0536adc2cdc3723c0af95d38c70ce2dd",
+      "sites": [
+        {
+          "line": 26,
+          "column": 28,
+          "sql_start": 26,
+          "sql_end": 26,
+          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+          "reason": "Akceptacja w zakresie SQL: Stałe nazwy writing_projects i draft_versions.",
+          "legacy_ids": []
+        },
+        {
+          "line": 28,
+          "column": 12,
+          "sql_start": 28,
+          "sql_end": 28,
+          "fingerprint": "8e40fffadd067298ba8411c90af53aa0af2975a539953de5faa2edfdada212f6",
+          "reason": "Migracja operuje na dwóch stałych nazwach tabel; wartości hasha i ID parametryzowane w UPDATE.",
+          "legacy_ids": [
+            46
+          ]
+        },
+        {
+          "line": 29,
+          "column": 23,
+          "sql_start": 29,
+          "sql_end": 29,
+          "fingerprint": "8fc62512b810df0ec952996dcd5dd0804cd0c1eae44ae8127f904bd6cd70ac88",
+          "reason": "Migracja operuje na dwóch stałych nazwach tabel; wartości hasha i ID parametryzowane w UPDATE.",
+          "legacy_ids": [
+            47
+          ]
+        },
+        {
+          "line": 30,
+          "column": 16,
+          "sql_start": 30,
+          "sql_end": 30,
+          "fingerprint": "a82e9d0fb3219073520f37414e20822b8a88e1e06193659696d06c52069f7d60",
+          "reason": "Migracja operuje na dwóch stałych nazwach tabel; wartości hasha i ID parametryzowane w UPDATE.",
+          "legacy_ids": [
+            48
+          ]
+        },
+        {
+          "line": 31,
+          "column": 19,
+          "sql_start": 31,
+          "sql_end": 31,
+          "fingerprint": "ae8268358c5c3df70fb9206f8b9795689ca46850d68a707d1503ef0ffb062f23",
+          "reason": "Migracja operuje na dwóch stałych nazwach tabel; wartości hasha i ID parametryzowane w UPDATE.",
+          "legacy_ids": [
+            49
+          ]
+        }
+      ]
+    },
+    "rk_core/file_transactions.py": {
+      "source_sha256": "c05463da552d8333609e8a9bd243c748a560129e09a4b7d70e3dea27afb7eaaf",
+      "sites": [
+        {
+          "line": 35,
+          "column": 19,
+          "sql_start": 35,
+          "sql_end": 35,
+          "fingerprint": "ac386dd532d5ee0027e26a4357aa6bdb5fe5636be0e164506cc29ed40aa5eeb2",
+          "reason": "Nazwy tabel z literalnej krotki, rel jako parametr zapytania.",
+          "legacy_ids": [
+            50
+          ]
+        }
+      ]
+    },
+    "rk_core/legacy_document_versions.py": {
+      "source_sha256": "ec49cc1a11bba5a38e0650fb4d2b3fb3f2385f84bdb51f0099db2a4eff517c5d",
+      "sites": [
+        {
+          "line": 21,
+          "column": 8,
+          "sql_start": 21,
+          "sql_end": 21,
+          "fingerprint": "a028d933fa0d675ec15f40a2f9872d7a59db88d7be633405ce4428fc4236289b",
+          "reason": "ALTER TABLE uses only literal tuple file_hash, title, description; all row data are bound parameters.",
+          "legacy_ids": []
+        }
+      ]
+    },
+    "rk_core/schema.py": {
+      "source_sha256": "2f2697178a8045fefd36659fcc3d071f1b1eb82eb3c2b5275bb77f2d8fbd4bea",
+      "sites": [
+        {
+          "line": 308,
+          "column": 38,
+          "sql_start": 308,
+          "sql_end": 308,
+          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+          "reason": "Akceptacja w zakresie SQL: ensure_columns lokalny helper, wywoływany z literalnymi nazwami tabel.",
+          "legacy_ids": []
+        },
+        {
+          "line": 311,
+          "column": 20,
+          "sql_start": 311,
+          "sql_end": 311,
+          "fingerprint": "66192979ad709e94fb455b1348cf39a4c26a8cf67ba22b44f4e3dcbed0418d5e",
+          "reason": "Lokalny helper migracji ensure_columns, wywołania z literalnymi nazwami tabel, kolumn i deklaracjami DDL.",
+          "legacy_ids": [
+            51
+          ]
+        },
+        {
+          "line": 430,
+          "column": 12,
+          "sql_start": 430,
+          "sql_end": 430,
+          "fingerprint": "8210ff3e9e0c71f03fd09722ccfdb8c63baed942a3cf19bfe8dcef6d3f2bf3a9",
+          "reason": "Usuwanie triggerów ze stałej listy nazw historycznych.",
+          "legacy_ids": [
+            52
+          ]
+        },
+        {
+          "line": 477,
+          "column": 8,
+          "sql_start": 477,
+          "sql_end": 477,
+          "fingerprint": "a74c034b11c1b22a4c8cd703017d0faefa100a8aefb38ea6d46c45c0e2d051a0",
+          "reason": "Akceptacja w zakresie SQL: APPLICATION_ID to stała liczbowa 0x524B4341.",
+          "legacy_ids": []
+        },
+        {
+          "line": 479,
+          "column": 8,
+          "sql_start": 479,
+          "sql_end": 479,
+          "fingerprint": "73fe5931e0c3cc62fab2cb67a4e9eaa9e74c0fcb8a84ba12a54eda0d3cf4a59d",
+          "reason": "Akceptacja w zakresie SQL: W bieżącym wywołaniu initialize_database schema_version=SCHEMA_VERSION, stała 334; akceptacja zależy od wywołania.",
+          "legacy_ids": []
         }
       ]
     },
     "rk_core/schema_constraints23.py": {
-      "source_sha256": "85c445f34e1544f7846417aeb69367dcc77872871afcebffda615bfcea35a6a8",
+      "source_sha256": "43658883c7d843d6c3ca748256ead00d7df2660ddfc322177d2452dafbb00af5",
       "sites": [
         {
           "line": 27,
@@ -1021,42 +516,175 @@
           "sql_end": 27,
           "fingerprint": "a9032369e5d3b0905704bd88144f8aa89a00149e68705e32ed1e34a84af6dec3",
           "reason": "Akceptacja w zakresie SQL: Tabela z literalnego słownika FKS.",
-          "legacy_ids": [],
-          "hf1_review_id": 20,
-          "category": "Identyfikatory/PRAGMA"
+          "legacy_ids": []
+        },
+        {
+          "line": 36,
+          "column": 17,
+          "sql_start": 36,
+          "sql_end": 36,
+          "fingerprint": "acd2113f6fbe0e1e4a80634cd84a7d7dfa86697608c957ce020cbbfaad2d9eea",
+          "reason": "Akceptacja w zakresie SQL: Tabela z literalnego słownika UNIQUE.",
+          "legacy_ids": []
+        },
+        {
+          "line": 39,
+          "column": 64,
+          "sql_start": 39,
+          "sql_end": 39,
+          "fingerprint": "caff4f742a759bbdf62358464e2f6c00c881557a433d3f84ff6428ce47b2bbb5",
+          "reason": "Akceptacja w zakresie SQL: Nazwa indeksu z metadanych SQLite cytowana przez podwojenie cudzysłowów.",
+          "legacy_ids": []
+        },
+        {
+          "line": 42,
+          "column": 30,
+          "sql_start": 42,
+          "sql_end": 42,
+          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+          "reason": "Akceptacja w zakresie SQL: Tabela z literalnego słownika NOT_NULL.",
+          "legacy_ids": []
+        }
+      ]
+    },
+    "rk_core/snapshot_consistency.py": {
+      "source_sha256": "cb8b902f3c20813ed72848c725710a847fc38788f7e60f9fe7ea09791f1495fb",
+      "sites": [
+        {
+          "line": 23,
+          "column": 26,
+          "sql_start": 23,
+          "sql_end": 23,
+          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
+          "reason": "Akceptacja w zakresie SQL: Wewnętrzny helper _columns, wywołania z nazwami tabel zdefiniowanymi w kodzie.",
+          "legacy_ids": []
         },
         {
           "line": 32,
-          "column": 17,
+          "column": 19,
           "sql_start": 32,
           "sql_end": 32,
-          "fingerprint": "acd2113f6fbe0e1e4a80634cd84a7d7dfa86697608c957ce020cbbfaad2d9eea",
-          "reason": "Akceptacja w zakresie SQL: Tabela z literalnego słownika UNIQUE.",
-          "legacy_ids": [],
-          "hf1_review_id": 21,
-          "category": "Identyfikatory/PRAGMA"
+          "fingerprint": "1ca34d110e69d54ca432527f53988998c4fc8236592b33fa10ac7572cd9a610f",
+          "reason": "Stały szablon SQL: hash zastępowany wyłącznie przez literal file_hash albo pusty literał SQL; nazwy tabel stałe.",
+          "legacy_ids": [
+            53,
+            54,
+            55,
+            56
+          ]
         },
         {
-          "line": 35,
-          "column": 64,
-          "sql_start": 35,
-          "sql_end": 35,
-          "fingerprint": "caff4f742a759bbdf62358464e2f6c00c881557a433d3f84ff6428ce47b2bbb5",
-          "reason": "Akceptacja w zakresie SQL: Nazwa indeksu z metadanych SQLite cytowana przez podwojenie cudzysłowów.",
-          "legacy_ids": [],
-          "hf1_review_id": 22,
-          "category": "Identyfikatory/PRAGMA"
-        },
+          "line": 87,
+          "column": 19,
+          "sql_start": 87,
+          "sql_end": 87,
+          "fingerprint": "57387e4615d40b1c46fb7f7305370a2f002986250572e4b1541524894b385825",
+          "reason": "Kontrola sum plików w dwóch tabelach z literalnej krotki; brak interpolacji danych użytkownika.",
+          "legacy_ids": [
+            57
+          ]
+        }
+      ]
+    },
+    "rk_core/sql_identifiers.py": {
+      "source_sha256": "2f7dbbe2fbed8ae60ef9a72658b5137a2ad1fb148d66e1003be2c5a101b6bbe9",
+      "sites": [
         {
-          "line": 38,
+          "line": 17,
           "column": 30,
-          "sql_start": 38,
-          "sql_end": 38,
-          "fingerprint": "3008e8b23f6b6c54f94b85e5a9d711efdda0eb96cfc466e45865e9f7cf01722f",
-          "reason": "Akceptacja w zakresie SQL: Tabela z literalnego słownika NOT_NULL.",
-          "legacy_ids": [],
-          "hf1_review_id": 23,
-          "category": "Identyfikatory/PRAGMA"
+          "sql_start": 17,
+          "sql_end": 17,
+          "fingerprint": "dfc500d5597d45699822338237a8df3dab2e745ecf07004503b47a711f895701",
+          "reason": "Nowy helper: dozwolona tabela, cytowane identyfikatory; INSERT sprawdza politykę kolumn i schemat, wartości wiązane jako parametry.",
+          "legacy_ids": []
+        },
+        {
+          "line": 34,
+          "column": 11,
+          "sql_start": 34,
+          "sql_end": 34,
+          "fingerprint": "d2bd09aa65a67d92b6ccbf1e4d43b7e434416740b910a521cae56b5c59dbde32",
+          "reason": "Nowy helper: dozwolona tabela, cytowane identyfikatory; INSERT sprawdza politykę kolumn i schemat, wartości wiązane jako parametry.",
+          "legacy_ids": []
+        }
+      ]
+    },
+    "rk_core/sync_atomic.py": {
+      "source_sha256": "96f8d7e35ae3d64e9777e1924f202dce5ff8cd851e59262e806b082cb0bdd32f",
+      "sites": [
+        {
+          "line": 182,
+          "column": 40,
+          "sql_start": 182,
+          "sql_end": 182,
+          "fingerprint": "503ffebf475682e21d85b4ca2771ebb9dd034c4fd23b952ea2f42f4b4f061675",
+          "reason": "Akceptacja w zakresie SQL: Nazwa PRAGMA z literalnej krotki user_version, application_id, encoding.",
+          "legacy_ids": []
+        },
+        {
+          "line": 192,
+          "column": 22,
+          "sql_start": 192,
+          "sql_end": 192,
+          "fingerprint": "abc549980243c0fed6e45dbe9361d6d19ba45fe2cfae2497839619d7c82e77f1",
+          "reason": "Identyfikatory z metadanych SQLite cytowane z podwojeniem cudzysłowów; połączenie tylko do odczytu.",
+          "legacy_ids": [
+            58
+          ]
+        },
+        {
+          "line": 194,
+          "column": 36,
+          "sql_start": 194,
+          "sql_end": 194,
+          "fingerprint": "d3466504416a189f500102502bb7950fa9b3447818e6e00e46f76c940108243d",
+          "reason": "Akceptacja w zakresie SQL: Nazwa tabeli z metadanych SQLite prawidłowo cytowana; połączenie tylko do odczytu.",
+          "legacy_ids": []
+        },
+        {
+          "line": 196,
+          "column": 21,
+          "sql_start": 196,
+          "sql_end": 196,
+          "fingerprint": "baef8c0a8d7e8f2f52a7071bba885c4db55150d30025b04694256409064c4e9b",
+          "reason": "Identyfikatory z metadanych SQLite cytowane z podwojeniem cudzysłowów; połączenie tylko do odczytu.",
+          "legacy_ids": [
+            59
+          ]
+        }
+      ]
+    },
+    "rk_correspondence.py": {
+      "source_sha256": "1c8444000e52affdda978126ba2f5857f34d5f828818d14213d89605fba7bbcb",
+      "sites": [
+        {
+          "line": 158,
+          "column": 19,
+          "sql_start": 158,
+          "sql_end": 158,
+          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+          "reason": "Akceptacja w zakresie SQL: Filtry korespondencji to literalne klauzule; wartości w params.",
+          "legacy_ids": []
+        },
+        {
+          "line": 367,
+          "column": 20,
+          "sql_start": 367,
+          "sql_end": 368,
+          "fingerprint": "fb8d97230aae041407144c8b3df8da24b12459c5bda1ffb00927d4df8d421ad0",
+          "reason": "Kolumny z literalnej krotki cols; wartości oraz ID przekazywane jako parametry.",
+          "legacy_ids": [
+            64
+          ]
+        },
+        {
+          "line": 375,
+          "column": 20,
+          "sql_start": 375,
+          "sql_end": 376,
+          "fingerprint": "10623be21d55e98bc9578b8880d39f5b843867ebbda1c2b36afd863d3d263d1f",
+          "reason": "Akceptacja w zakresie SQL: Stała krotka cols, placeholdery z liczby kolumn, wartości wiązane.",
+          "legacy_ids": []
         }
       ]
     },
@@ -1070,9 +698,7 @@
           "sql_end": 135,
           "fingerprint": "f2ba305417f3d77d7d44d83d8a3ab49237e923eaa7738792ba188cac331b1a53",
           "reason": "Akceptacja w zakresie SQL: filter_sql wybierany z literalnych klauzul na podstawie roli i istnienia tabeli; parametry osobno.",
-          "legacy_ids": [],
-          "hf1_review_id": 29,
-          "category": "Stałe klauzule"
+          "legacy_ids": []
         },
         {
           "line": 136,
@@ -1081,9 +707,7 @@
           "sql_end": 138,
           "fingerprint": "e3399ec02e4516f416a55fb93b172c73859c7bf3f40d742e8b88fd3a3ab6760d",
           "reason": "Akceptacja w zakresie SQL: Ten sam filter_sql; LIMIT i OFFSET parametryzowane.",
-          "legacy_ids": [],
-          "hf1_review_id": 30,
-          "category": "Stałe klauzule"
+          "legacy_ids": []
         },
         {
           "line": 208,
@@ -1092,9 +716,7 @@
           "sql_end": 208,
           "fingerprint": "af2af846688d019c9a3fadc7298f414fa7d0742a7670af46afed2adb34a47ee2",
           "reason": "Akceptacja w zakresie SQL: where to pusty tekst lub stała klauzula ACL; identyfikator użytkownika wiązany. Nie jest to audyt poprawności ACL.",
-          "legacy_ids": [],
-          "hf1_review_id": 31,
-          "category": "Stałe klauzule"
+          "legacy_ids": []
         }
       ]
     },
@@ -1108,9 +730,7 @@
           "sql_end": 212,
           "fingerprint": "6ccb360443ce5a2d85ecab5d1b467cd6a006ca60092373b4f9f3938849dd2ed5",
           "reason": "Akceptacja w zakresie SQL: Raport CSV: literalne WHERE/AND oraz ORDER BY; user_id wiązany.",
-          "legacy_ids": [],
-          "hf1_review_id": 32,
-          "category": "Stałe klauzule"
+          "legacy_ids": []
         }
       ]
     },
@@ -1124,9 +744,7 @@
           "sql_end": 87,
           "fingerprint": "1a19af6d09a7a5b17a962f767712020391d711bc8d4f9b21ad5eed578b6f2eac",
           "reason": "Akceptacja w zakresie SQL: where wybierany z dwóch stałych wartości, ID użytkownika w params.",
-          "legacy_ids": [],
-          "hf1_review_id": 33,
-          "category": "Stałe klauzule"
+          "legacy_ids": []
         },
         {
           "line": 88,
@@ -1135,9 +753,202 @@
           "sql_end": 91,
           "fingerprint": "0f8ec597fb76adbee208435d810f3d0073cdac3c69c684e7217ab01e005ff7cb",
           "reason": "Akceptacja w zakresie SQL: Jak wyżej, LIMIT/OFFSET wiązane.",
-          "legacy_ids": [],
-          "hf1_review_id": 34,
-          "category": "Stałe klauzule"
+          "legacy_ids": []
+        }
+      ]
+    },
+    "rk_dev7_stability.py": {
+      "source_sha256": "c4f5b7f7d1a2f6660d0f65916ebf9e8525dfd9bce435541e375ef545e9b94cae",
+      "sites": [
+        {
+          "line": 53,
+          "column": 18,
+          "sql_start": 53,
+          "sql_end": 53,
+          "fingerprint": "59b86cea47d4e25136b136735ce1a871451dc456660679a0a827b07347d2ee49",
+          "reason": "Akceptacja w zakresie SQL: Nazwa tabeli ze schematu ograniczona regexem fullmatch [A-Za-z_][A-Za-z0-9_]* i cytowana.",
+          "legacy_ids": []
+        },
+        {
+          "line": 57,
+          "column": 18,
+          "sql_start": 57,
+          "sql_end": 57,
+          "fingerprint": "701ee591f2fccee9276bdf4df010598771532c8b80d2cc71ffceff57369c556e",
+          "reason": "Identyfikatory metadanych walidowane wyrażeniem regularnym i cytowane; case_id parametryzowane.",
+          "legacy_ids": [
+            68
+          ]
+        }
+      ]
+    },
+    "rk_domains/cases/repository.py": {
+      "source_sha256": "55ba8720401ebf38f935fcfde66911e73e2b6eeb9da93a1a51447c033116d0b2",
+      "sites": [
+        {
+          "line": 19,
+          "column": 13,
+          "sql_start": 19,
+          "sql_end": 19,
+          "fingerprint": "adb605027852630ebe2375e977c2db0d0af23ca8096c10cdaa611d72442ffee7",
+          "reason": "Dynamiczna lista znaków ?; ID konwertowane do int, przekazywane parametrami w porcjach do 500.",
+          "legacy_ids": [
+            72
+          ]
+        }
+      ]
+    },
+    "rk_domains/http_backups.py": {
+      "source_sha256": "f460bbd92178ee51cb50b8f37cd4c70ae916965e0b01bd0aced453525d5b4d27",
+      "sites": [
+        {
+          "line": 167,
+          "column": 34,
+          "sql_start": 167,
+          "sql_end": 167,
+          "fingerprint": "bb16aae12f42b0f5ddae757747ebd0d54f7f827c1c1357bd9275361b6613475a",
+          "reason": "Nazwy tabel z literalnej krotki, diagnostyczny COUNT na kopii.",
+          "legacy_ids": [
+            73
+          ]
+        }
+      ]
+    },
+    "rk_domains/http_calendar.py": {
+      "source_sha256": "540f9a218b5898e4d8e78b011bb5237c92852ae25c498e7a4c1a956c9b513e77",
+      "sites": [
+        {
+          "line": 101,
+          "column": 21,
+          "sql_start": 102,
+          "sql_end": 102,
+          "fingerprint": "0ac84f30cd25e7e826cca576738728aca2e729019b62f712a7eaa99f45d7e709",
+          "reason": "Wybór wyłącznie stałej klauzuli AND ...=? lub pustego tekstu; daty i filtr sprawy w parametrach, filtr konwertowany na int.",
+          "legacy_ids": [
+            74
+          ]
+        },
+        {
+          "line": 104,
+          "column": 20,
+          "sql_start": 105,
+          "sql_end": 109,
+          "fingerprint": "f38501764719e2d67f9afcfed35a32f8641fd89a6ea052a5fa6b27a713cf77e8",
+          "reason": "Akceptacja w zakresie SQL: Warunkowo dodawany wyłącznie literał AND t.case_id=? lub pusty tekst; daty i ID parametryzowane.",
+          "legacy_ids": []
+        },
+        {
+          "line": 111,
+          "column": 22,
+          "sql_start": 112,
+          "sql_end": 112,
+          "fingerprint": "2ed252187e64ffd006dd2ad720188bbbc86feb7d25fabeb14a76491fddebdb53",
+          "reason": "Wybór wyłącznie stałej klauzuli AND ...=? lub pustego tekstu; daty i filtr sprawy w parametrach, filtr konwertowany na int.",
+          "legacy_ids": [
+            75
+          ]
+        },
+        {
+          "line": 115,
+          "column": 26,
+          "sql_start": 116,
+          "sql_end": 116,
+          "fingerprint": "35de6293ede08d0726f1a4911f2a1d1bd431ad111f8cc108a201b79d6dc52fe6",
+          "reason": "Wybór wyłącznie stałej klauzuli AND ...=? lub pustego tekstu; daty i filtr sprawy w parametrach, filtr konwertowany na int.",
+          "legacy_ids": [
+            76
+          ]
+        },
+        {
+          "line": 118,
+          "column": 25,
+          "sql_start": 119,
+          "sql_end": 119,
+          "fingerprint": "5e42ecd3d2fac6266d5abc78394ae2ec6691998c5f05b3cd4fa8af8b967cc821",
+          "reason": "Wybór wyłącznie stałej klauzuli AND ...=? lub pustego tekstu; daty i filtr sprawy w parametrach, filtr konwertowany na int.",
+          "legacy_ids": [
+            77
+          ]
+        },
+        {
+          "line": 121,
+          "column": 27,
+          "sql_start": 122,
+          "sql_end": 122,
+          "fingerprint": "305525a456299c171480a2be9fd8ded2ea16c3e57e03fed16cab507941dfd8ef",
+          "reason": "Wybór wyłącznie stałej klauzuli AND ...=? lub pustego tekstu; daty i filtr sprawy w parametrach, filtr konwertowany na int.",
+          "legacy_ids": [
+            78
+          ]
+        }
+      ]
+    },
+    "rk_domains/http_cases.py": {
+      "source_sha256": "e57dcf905f07b4f891bdc499817ce4d0c6d862d0dacb275e780f3d36a9a3bc19",
+      "sites": [
+        {
+          "line": 209,
+          "column": 17,
+          "sql_start": 209,
+          "sql_end": 209,
+          "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
+          "reason": "Akceptacja w zakresie SQL: Wyszukiwanie spraw: stałe filtry; wartości w params, sortowanie stałe.",
+          "legacy_ids": []
+        },
+        {
+          "line": 428,
+          "column": 12,
+          "sql_start": 429,
+          "sql_end": 432,
+          "fingerprint": "d93aadb0c8740f8b73bc731c9dba311c38f7a10ae27cf9f4c32135433dd0923b",
+          "reason": "Kolumny ze stałej krotki fields, dynamiczne jedynie nazwy stałych pól i placeholdery; wartości parametryzowane.",
+          "legacy_ids": [
+            88
+          ]
+        },
+        {
+          "line": 540,
+          "column": 16,
+          "sql_start": 540,
+          "sql_end": 540,
+          "fingerprint": "020aa10495a7c6cbbf968fcf2a1fc14ffa70d22d1da39818f7c18d9fecffd63d",
+          "reason": "Klucze z _claim_values: jawnie zdefiniowany słownik o stałych kluczach; wartości formularza parametryzowane.",
+          "legacy_ids": [
+            89
+          ]
+        },
+        {
+          "line": 553,
+          "column": 12,
+          "sql_start": 553,
+          "sql_end": 553,
+          "fingerprint": "7477967847d482e46348e42234cd064c245fcb5d4c5817d98c32ec4138404487",
+          "reason": "Klucze z _claim_values: jawnie zdefiniowany słownik o stałych kluczach; wartości formularza parametryzowane.",
+          "legacy_ids": [
+            90
+          ]
+        },
+        {
+          "line": 2104,
+          "column": 40,
+          "sql_start": 2104,
+          "sql_end": 2104,
+          "fingerprint": "406e498920d1bdb8b06eb863985d5e75d9589597d069b664f1b25dc9cc35ebe7",
+          "reason": "Nazwy kolumn z literalnej krotki pesel/nip/krs; wartość importowana parametryzowana.",
+          "legacy_ids": [
+            125
+          ]
+        },
+        {
+          "line": 2151,
+          "column": 16,
+          "sql_start": 2151,
+          "sql_end": 2151,
+          "fingerprint": "88d285bddea6559cbfe5e65e87edbdcbf60030c44b9b77701693cce73c9e0bf6",
+          "reason": "Stała krotka fields i placeholdery; wartości z importu parametryzowane.",
+          "legacy_ids": [
+            126
+          ]
         }
       ]
     },
@@ -1151,9 +962,7 @@
           "sql_end": 158,
           "fingerprint": "9948d40ca7cd34eef4054c3f25046f13f5552c97f902f9040469281fc6f05a5e",
           "reason": "Akceptacja w zakresie SQL: Wykrywanie duplikatu: stałe zapytanie i opcjonalne AND d.id<>?, hash i ID jako parametry.",
-          "legacy_ids": [],
-          "hf1_review_id": 38,
-          "category": "Stałe klauzule"
+          "legacy_ids": []
         }
       ]
     },
@@ -1167,9 +976,23 @@
           "sql_end": 44,
           "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
           "reason": "Akceptacja w zakresie SQL: Lista projektów: stałe klauzule wyszukiwania i statusu; wartości w params.",
-          "legacy_ids": [],
-          "hf1_review_id": 39,
-          "category": "Stałe klauzule"
+          "legacy_ids": []
+        }
+      ]
+    },
+    "rk_domains/http_entities.py": {
+      "source_sha256": "5982c3703a1f363a898bd3ab9728bc28a4ba4dcb2c89c9f9e4c33c1eaff64d0a",
+      "sites": [
+        {
+          "line": 29,
+          "column": 27,
+          "sql_start": 29,
+          "sql_end": 29,
+          "fingerprint": "3971a819448ea771328caad4c069c9f6d49d1769d1879974683f77aeab2efaae",
+          "reason": "Kolumny z literalnej listy pesel/nip/krs; wartości parametryzowane.",
+          "legacy_ids": [
+            137
+          ]
         }
       ]
     },
@@ -1183,9 +1006,7 @@
           "sql_end": 494,
           "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
           "reason": "Akceptacja w zakresie SQL: Lista zadań: stałe warianty filtrów, wartości przekazane jako parametry.",
-          "legacy_ids": [],
-          "hf1_review_id": 40,
-          "category": "Stałe klauzule"
+          "legacy_ids": []
         }
       ]
     },
@@ -1199,9 +1020,7 @@
           "sql_end": 132,
           "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
           "reason": "Akceptacja w zakresie SQL: Historia: stałe klauzule, tekst i ID w params.",
-          "legacy_ids": [],
-          "hf1_review_id": 41,
-          "category": "Stałe klauzule"
+          "legacy_ids": []
         },
         {
           "line": 201,
@@ -1210,9 +1029,49 @@
           "sql_end": 201,
           "fingerprint": "ce7303bfe8d3bda9ae506cd81efcd1334e3126b2432de5bef19a779a313dba31",
           "reason": "Akceptacja w zakresie SQL: Lista podmiotów: stała klauzula wyszukiwania, tekst wiązany w params.",
-          "legacy_ids": [],
-          "hf1_review_id": 42,
-          "category": "Stałe klauzule"
+          "legacy_ids": []
+        }
+      ]
+    },
+    "rk_domains/ocr/worker.py": {
+      "source_sha256": "1c9b0433e9309ad854caa51ee764e7cd6a425ae1b784c05bafc4c731702e6819",
+      "sites": [
+        {
+          "line": 48,
+          "column": 12,
+          "sql_start": 48,
+          "sql_end": 49,
+          "fingerprint": "41659490092234dd0c3d14fca719025d82a426012c4f38087a372f1aa1e25057",
+          "reason": "Dwie linie tego samego CREATE TRIGGER. Tabela i rodzaj zadania pochodzą z literalnej listy dwóch par.",
+          "legacy_ids": [
+            147,
+            148
+          ]
+        }
+      ]
+    },
+    "rk_domains/tasks/assignments.py": {
+      "source_sha256": "524bb2439522b137add938c9618f9054f16b27429a232ad2313df9a1a5dc5079",
+      "sites": [
+        {
+          "line": 16,
+          "column": 31,
+          "sql_start": 16,
+          "sql_end": 16,
+          "fingerprint": "eef756a2910f222cc577550a4ce3f01e303628aac1d17e26f96d74f0e46e54c0",
+          "reason": "Dynamiczna lista znaków ?; ID konwertowane do int i przekazywane jako parametry.",
+          "legacy_ids": [
+            149
+          ]
+        },
+        {
+          "line": 34,
+          "column": 9,
+          "sql_start": 34,
+          "sql_end": 36,
+          "fingerprint": "3d4e950477912d92751b811de6139e786ae11905220b091180c805a8e5793d44",
+          "reason": "Akceptacja w zakresie SQL: Lista placeholderów ? z liczby ID, ID konwertowane na int i przekazywane osobno.",
+          "legacy_ids": []
         }
       ]
     },
@@ -1226,9 +1085,7 @@
           "sql_end": 128,
           "fingerprint": "9c0a1acc6b66aa30c1175639f9eb05026ddd5f1f9b21d3d2a4d58acdff85dd43",
           "reason": "Akceptacja w zakresie SQL: sql jest bezpośrednio przypisanym stałym tekstem; rid jest parametrem.",
-          "legacy_ids": [],
-          "hf1_review_id": 44,
-          "category": "Stały SQL w zmiennej"
+          "legacy_ids": []
         },
         {
           "line": 147,
@@ -1237,9 +1094,93 @@
           "sql_end": 147,
           "fingerprint": "8a526feabc1f53bcb49bf28580979b5e4ce56f353247fb1d731a2d1f5099255c",
           "reason": "Akceptacja w zakresie SQL: sql jest bezpośrednio przypisanym stałym tekstem; source_type i rid są parametrami.",
-          "legacy_ids": [],
-          "hf1_review_id": 45,
-          "category": "Stały SQL w zmiennej"
+          "legacy_ids": []
+        }
+      ]
+    },
+    "rk_sync.py": {
+      "source_sha256": "3f68d59a8ecd56a9d25cb298bbbd1c4c7c31a5118e634039db8e4d174dedb646",
+      "sites": [
+        {
+          "line": 269,
+          "column": 34,
+          "sql_start": 269,
+          "sql_end": 269,
+          "fingerprint": "ac032c573081798d718649874cc3e601d7475381c9bee1e1c57b5fd47faaa3c7",
+          "reason": "Akceptacja w zakresie SQL: qtable to prawidłowo cytowana nazwa tabeli z metadanych, z podwojonymi cudzysłowami.",
+          "legacy_ids": []
+        },
+        {
+          "line": 275,
+          "column": 23,
+          "sql_start": 275,
+          "sql_end": 275,
+          "fingerprint": "e0a0dacf93262c0090ff001400de7d69ebc3cd7346af96d27304e9277b51d499",
+          "reason": "Nazwy tabel i kolumn z metadanych SQLite cytowane przez podwojenie cudzysłowów; brak interpolacji wartości rekordów.",
+          "legacy_ids": [
+            154
+          ]
+        },
+        {
+          "line": 278,
+          "column": 23,
+          "sql_start": 278,
+          "sql_end": 278,
+          "fingerprint": "0b6a7a864f902c39f836ad0f790a20f69f2c971f9709c82e190b249f7474a8d1",
+          "reason": "Nazwy tabel i kolumn z metadanych SQLite cytowane przez podwojenie cudzysłowów; brak interpolacji wartości rekordów.",
+          "legacy_ids": [
+            155
+          ]
+        },
+        {
+          "line": 384,
+          "column": 47,
+          "sql_start": 384,
+          "sql_end": 384,
+          "fingerprint": "0a91bd06f1e66054a98176781ca772e6491e64d9839a33ed7cf74d1be97e1e87",
+          "reason": "Akceptacja w zakresie SQL: Formatowanie %s wstawia wyłącznie listę ?, klucze z LOCAL_SETTING_KEYS wiązane.",
+          "legacy_ids": []
+        }
+      ]
+    },
+    "rk_ux6.py": {
+      "source_sha256": "d5ab7c082c6ac339dde1c12df5bf2a74e4da87e23a18b618b9ab22558364d518",
+      "sites": [
+        {
+          "line": 76,
+          "column": 17,
+          "sql_start": 76,
+          "sql_end": 76,
+          "fingerprint": "59b86cea47d4e25136b136735ce1a871451dc456660679a0a827b07347d2ee49",
+          "reason": "Akceptacja w zakresie SQL: Nazwa tabeli ze schematu walidowana regexem i cytowana; dalsza operacja ma odrębną politykę usuwania.",
+          "legacy_ids": []
+        },
+        {
+          "line": 86,
+          "column": 12,
+          "sql_start": 86,
+          "sql_end": 86,
+          "fingerprint": "2911dc087f09f4fd18de7b49dfb12d8fc03176e038bd4d09435db130909973a0",
+          "reason": "Tabela ograniczona do prefiksów/listy, tabela i kolumna walidowane i cytowane; case_id parametryzowane. Ocena dotyczy SQL injection, nie zasad kasowania danych.",
+          "legacy_ids": [
+            156
+          ]
+        }
+      ]
+    },
+    "rk_workspace_plus.py": {
+      "source_sha256": "97ec12e45d5df24a00d8ba74da8121944f7416e70fe6f6e275aeef037049f08f",
+      "sites": [
+        {
+          "line": 352,
+          "column": 12,
+          "sql_start": 352,
+          "sql_end": 352,
+          "fingerprint": "e3d9d5638a7b37fb0d7ca1ae2f605730697e5cd369770f67df7c2a46c4742348",
+          "reason": "Nazwy kolumn ze stałej krotki; wartości i ID z odtworzonego rekordu parametryzowane.",
+          "legacy_ids": [
+            161
+          ]
         }
       ]
     }
@@ -3251,6 +3192,7 @@
     "TEST_DEV35_HF2.cjs": "2aa9eca66924404d7ad7cad85d99d82d34b282b5d6d14535fd4e223720973175",
     "TEST_DEV35_HF2.py": "04f70598b5336bf6e6909aa83eb66427a0cbd4573b02b68ceeb4a7e274060d0f",
     "TEST_DEV36.py": "0d459ac1e168d33da0a619f6c981efad39974eb0af159c8a0315bc29e4638adb",
+    "TEST_DEV3_CLEANUP_HOTFIX1.py": "b64332ef2fbfff05741692e3bd699ae596d46c16474653da72f55230b8be91df",
     "TEST_DOCUMENT_HUB.py": "7e1407be02104713c80ef40b1712680ec511976516cbff2c8d76023db39c5c7d",
     "TEST_INBOX_FIX_0310.py": "6f10aad81de0a14fa7c8a1ebb8e99e5e01b9073e0ccaa23f128fce1f11c7d771",
     "TEST_INBOX_REVIEW.py": "0678d32fa0a3ac4d7115918a50b7ee432fccf5638656edcee8d99b6e1892f51e",
@@ -3308,7 +3250,7 @@
     "__init__.py": "77fc4c0fb2fee92dcce32ad2b90e229e98197495049c7db768f09edeeef7851d",
     "_rk_ux_patch_support.py": "dd971b491c040e42225ab0f5db90694ede0a1279b09976329c54cdaa13873feb",
     "aktualizacja-dev5.yml": "642671ee420b19207c5b301e63ad3aa0add33b8ccd423a24777e2cfeae554bf1",
-    "app.py": "ac632b80a49a4d679f20fcb67ef3fb5b6cdf6a74d080c0fbf4ee6090e6284df9",
+    "app.py": "45d7556358045c6673b9428f66a07b541472374001978ee9f1ada95580cd55f4",
     "assets/rk_app.js": "afb870a99f31718d98708354df2b6dad4e76d8ead1c232e36acffce3d6a4bf21",
     "assets/rk_csrf.js": "0b3f3435237c880de0875202b79015c5c2dd20e676894568ed033bc457e1546f",
     "assets/rk_dev3_nav.js": "85c11dafdd573b724100e886b787312f39cd0e57ec17321569645efc05494212",
@@ -3335,8 +3277,8 @@
     "rk_core/cloud_security.py": "6727269a302ccb7550e6893d19e81d0145d19f55141b9dfc9dce14c5ff3cfd32",
     "rk_core/data_guard.py": "95645049b5a70b716fecebb20fa1c4bf5baa5fac05bd273e4d023cc56ad235ad",
     "rk_core/data_lease.py": "73ce04bf8d9c51f92f1cdc810ee3c5390fc150220aa5d04a8bce94c0507f5891",
-    "rk_core/database.py": "8fd8ee8ec0fc5c36d1475d62a2e3148a1b05b78570ee2f6122ecfec0fe02570c",
-    "rk_core/db_identity.py": "e242559b25816ce625e03bfc7886a0ebef1680c1181ae3812175ab98fa72107b",
+    "rk_core/database.py": "0b7ce49393005726d44509d29517b5188f6917a4dfcdc87835b02e59ccd0b889",
+    "rk_core/db_identity.py": "5b88398b1bffe146b1adb3d74821fc336bec4ccbf22c88322fb4c87409e3bf99",
     "rk_core/diagnostics.py": "53a48fd4668d32be8f4e20432af58b6116ce134bd02aa9b0314035b0bbac62ff",
     "rk_core/draft_integrity.py": "8800fe606aa5bf5280c31a02759bd20c0536adc2cdc3723c0af95d38c70ce2dd",
     "rk_core/failure_diagnostics.py": "163ff7139c1215ff9b523a440be4b0b70aac31f65f557f779da66301afb61cf8",
@@ -3345,14 +3287,15 @@
     "rk_core/helpers.py": "65d323766461b4213311a2c00709078ad8dba28fac56a2b913d853d528f7ec09",
     "rk_core/http.py": "0ce8ad9e26aeb3040e469ac0569e8ed10e52c94dcce64d4c2cc7dae330bb1375",
     "rk_core/http_lifecycle.py": "b3e63d122bb948cc4f8fe1953986f7f91ba22357f22c5b9afda5fe14a06c203b",
+    "rk_core/legacy_document_versions.py": "ec49cc1a11bba5a38e0650fb4d2b3fb3f2385f84bdb51f0099db2a4eff517c5d",
     "rk_core/memory_backup.py": "405010a52146b103489fcce454ee9190a0a6acedcabd5ecaaebde083edcc8cac",
     "rk_core/recovery23.py": "915b1474a6ff5330548a7c8ebd0cfbdc79e250c78ee1292f1a7d3c426e8dfd28",
     "rk_core/request_security.py": "062ca585e5ab887caf6547a4734b6975fceeaa5b161af41d820ab5443cf97f30",
     "rk_core/runtime.py": "6311dea3f47afc2cb8ca2f9614a8d2df69d5c17ef6773362e114e03e5b7a97d9",
     "rk_core/safe_paths.py": "fc502a4999847dc57472fca9ed0f35857099710129a418e8f1e9e35537d819db",
     "rk_core/schema.py": "2f2697178a8045fefd36659fcc3d071f1b1eb82eb3c2b5275bb77f2d8fbd4bea",
-    "rk_core/schema_constraints23.py": "85c445f34e1544f7846417aeb69367dcc77872871afcebffda615bfcea35a6a8",
-    "rk_core/schema_profiles.py": "931c0233b8164094c33aeaa4971ce72de575f3d5623eda11fb6b2cea39871821",
+    "rk_core/schema_constraints23.py": "43658883c7d843d6c3ca748256ead00d7df2660ddfc322177d2452dafbb00af5",
+    "rk_core/schema_profiles.py": "fa929df0e61a9231dacaf09ce99c045195c7f81d19d8f6d149fb1c7cc4689257",
     "rk_core/schema_version.py": "29f7d64d7b520ed74e445c80e7ebe784baac79c24da7688cb7e3bd9b209c9673",
     "rk_core/selftest_diagnostics.py": "d233141784406f65c31cbbf89cb1eadddc9d0788f73d17782471ded3371c6666",
     "rk_core/snapshot_consistency.py": "cb8b902f3c20813ed72848c725710a847fc38788f7e60f9fe7ea09791f1495fb",
@@ -7007,6 +6950,40 @@
     "rk_domains/ocr/worker.py": {
       "before": "66a058cf7e3d476c2405dbddc7f74cc2305643d73bd019d73a734f12339d2b29",
       "after": "1c9b0433e9309ad854caa51ee764e7cd6a425ae1b784c05bafc4c731702e6819"
+    }
+  },
+  "dev3_cleanup_hotfix1_review": {
+    "base_commit": "3713c35a13e52cfb4b8ce3c38fa00e6b54455340",
+    "scope": "Exact reviewed 332 compatibility, import cycle fix, trash compatibility and tests. 95 prior sites matched by file and AST; 3 new sites explicitly reviewed; 4 unchanged non-SQL reviews.",
+    "dependency_changes": {
+      "TEST_DEV3_CLEANUP_HOTFIX1.py": {
+        "before": null,
+        "after": "b64332ef2fbfff05741692e3bd699ae596d46c16474653da72f55230b8be91df"
+      },
+      "app.py": {
+        "before": "ac632b80a49a4d679f20fcb67ef3fb5b6cdf6a74d080c0fbf4ee6090e6284df9",
+        "after": "45d7556358045c6673b9428f66a07b541472374001978ee9f1ada95580cd55f4"
+      },
+      "rk_core/database.py": {
+        "before": "8fd8ee8ec0fc5c36d1475d62a2e3148a1b05b78570ee2f6122ecfec0fe02570c",
+        "after": "0b7ce49393005726d44509d29517b5188f6917a4dfcdc87835b02e59ccd0b889"
+      },
+      "rk_core/db_identity.py": {
+        "before": "e242559b25816ce625e03bfc7886a0ebef1680c1181ae3812175ab98fa72107b",
+        "after": "5b88398b1bffe146b1adb3d74821fc336bec4ccbf22c88322fb4c87409e3bf99"
+      },
+      "rk_core/legacy_document_versions.py": {
+        "before": null,
+        "after": "ec49cc1a11bba5a38e0650fb4d2b3fb3f2385f84bdb51f0099db2a4eff517c5d"
+      },
+      "rk_core/schema_constraints23.py": {
+        "before": "85c445f34e1544f7846417aeb69367dcc77872871afcebffda615bfcea35a6a8",
+        "after": "43658883c7d843d6c3ca748256ead00d7df2660ddfc322177d2452dafbb00af5"
+      },
+      "rk_core/schema_profiles.py": {
+        "before": "931c0233b8164094c33aeaa4971ce72de575f3d5623eda11fb6b2cea39871821",
+        "after": "fa929df0e61a9231dacaf09ce99c045195c7f81d19d8f6d149fb1c7cc4689257"
+      }
     }
   }
 }

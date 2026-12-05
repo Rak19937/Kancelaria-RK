@@ -71,6 +71,10 @@ def migration_connection(db_path, data_dir, maximum):
         con.execute('PRAGMA journal_mode=WAL')
         con.execute('PRAGMA synchronous=FULL')
         con.execute('BEGIN IMMEDIATE')
+        # Recheck under the write lock; the repair shares this transaction.
+        check_identity(con,maximum,allow_empty=True)
+        from rk_core.legacy_document_versions import migrate_legacy_document_versions
+        migrate_legacy_document_versions(con,data_dir / 'dokumenty')
         yield con
         if not con.in_transaction: raise RuntimeError('Utracono transakcję migracji')
         # Fail before committing a migration that produced an incomplete schema.

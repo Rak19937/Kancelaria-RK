@@ -92,3 +92,29 @@ PROFILE_334 = {**PROFILE_333,
     "draft_versions": PROFILE_333["draft_versions"] | {"file_hash"},
 }
 PROFILES = {332: PROFILE_332, 333: PROFILE_333, 334: PROFILE_334}
+
+
+LEGACY_COLUMNS = frozenset(
+    'id document_id version_no stored_name original_name note created_by created_at'.split()
+)
+_EXPECTED = {
+    'id': ('INTEGER', 0, 1),
+    'document_id': ('INTEGER', 1, 0),
+    'version_no': ('INTEGER', 1, 0),
+    'stored_name': ('TEXT', 1, 0),
+    'original_name': ('TEXT', 1, 0),
+    'note': ('TEXT', 0, 0),
+    'created_by': ('TEXT', 0, 0),
+    'created_at': ('TEXT', 1, 0),
+}
+
+
+def is_legacy_332(con, version, ident):
+    if version != 332 or ident != 0:
+        return False
+    obj = con.execute("SELECT type FROM sqlite_master WHERE name='document_versions'").fetchone()
+    if obj is None or obj[0] != 'table':
+        return False
+    actual = {r[1]: (str(r[2]).upper(), r[3], r[5])
+              for r in con.execute('PRAGMA table_info(document_versions)')}
+    return actual == _EXPECTED

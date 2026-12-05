@@ -568,7 +568,10 @@ def backup_before_version_upgrade() -> str:
         previous = VERSION_MARKER.read_text(encoding="utf-8").strip() if VERSION_MARKER.exists() else ""
     except OSError:
         previous = ""
-    if previous == VERSION:
+    # A failed upgrade may retain the current marker; also check schema.
+    with contextlib.closing(sqlite3.connect(DB_PATH.resolve().as_uri()+'?mode=ro', uri=True)) as pre:
+        previous_schema = int(pre.execute('PRAGMA user_version').fetchone()[0])
+    if previous == VERSION and previous_schema == SCHEMA_VERSION:
         return ""
     try:
         BACKUPS_DIR.mkdir(parents=True, exist_ok=True)

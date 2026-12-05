@@ -21,13 +21,17 @@ NOT_NULL={
     'user_sessions':('user_id','expires_at'),
 }
 
-def check_constraints(con, version):
+def check_constraints(con, version, *, legacy_document_versions=False):
     if version<332:return
     for table,(column,parent,target) in FKS.items():
         rows=list(con.execute(f'PRAGMA foreign_key_list({table})'))
         if not any((r[3],r[2],r[4],r[6].upper())==(column,parent,target,'CASCADE') and sum(x[0]==r[0] for x in rows)==1 for r in rows):
             raise RuntimeError('Brak wymaganego klucza obcego: '+table+'.'+column)
     for table,expected in UNIQUE.items():
+        if table=='document_versions' and legacy_document_versions:
+            if con.execute('SELECT 1 FROM document_versions GROUP BY document_id,version_no HAVING COUNT(*)>1 LIMIT 1').fetchone():
+                raise RuntimeError('Powtarzające się numery historycznych wersji dokumentów')
+            continue
         keys=[]
         for r in con.execute(f'PRAGMA index_list({table})'):
             if not r[2] or r[4]:continue
@@ -37,6 +41,8 @@ def check_constraints(con, version):
     for table,columns in NOT_NULL.items():
         info={r[1]:r for r in con.execute(f'PRAGMA table_info({table})')}
         required=columns+('file_hash',) if table=='draft_versions' and version>=334 else columns
+        if table=='document_versions' and legacy_document_versions:
+            required=tuple(c for c in required if c!='file_hash')
         for column in required:
             if column not in info or not info[column][3]:raise RuntimeError('Brak wymaganego NOT NULL: '+table+'.'+column)
     if version>=334:
