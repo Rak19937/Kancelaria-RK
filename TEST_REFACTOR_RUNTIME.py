@@ -26,7 +26,18 @@ try:
     app.stop_worker()
     with app.db() as con:
         assert con.execute("SELECT name FROM sqlite_master WHERE name='rk_ocr_jobs'").fetchone()
-        assert con.execute('PRAGMA user_version').fetchone()[0] == 334
+        assert con.execute('PRAGMA user_version').fetchone()[0] == app.SCHEMA_VERSION
+        assert con.execute("SELECT name FROM sqlite_master WHERE name='case_billing_terms'").fetchone()
+        assert con.execute("SELECT name FROM sqlite_master WHERE name='case_billing_items'").fetchone()
+        assert con.execute("SELECT name FROM sqlite_master WHERE name='case_billing_time'").fetchone()
+        assert con.execute("SELECT name FROM sqlite_master WHERE name='case_billing_history'").fetchone()
+        assert con.execute("SELECT name FROM sqlite_master WHERE name='billing_clients'").fetchone()
+        assert con.execute("SELECT name FROM sqlite_master WHERE name='billing_client_cases'").fetchone()
+        assert con.execute("SELECT name FROM sqlite_master WHERE name='billing_client_entries'").fetchone()
+        assert con.execute("SELECT name FROM sqlite_master WHERE name='billing_periods'").fetchone()
+        assert con.execute("SELECT name FROM sqlite_master WHERE name='billing_period_locks'").fetchone()
+        assert con.execute("SELECT name FROM sqlite_master WHERE name='billing_team_requests'").fetchone()
+        assert con.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND name='billing_locked_time_update'").fetchone()
     raw,name=app.create_data_snapshot_zip()
     with zipfile.ZipFile(io.BytesIO(raw)) as z: assert 'sprawnik.sqlite3' in z.namelist()
 finally:

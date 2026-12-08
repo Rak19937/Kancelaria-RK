@@ -123,6 +123,7 @@ class Dev5AccessMixin:
         if path=='/':self.redirect('/my-cases');return True
         if path=='/account':self.dev5_access_account();return True
         if path=='/my-cases':self.dev5_access_cases();return True
+        if re.fullmatch(r'/my-cases/\d+/time',path): return self.cb_get(path,qs)
         detail=re.fullmatch(r'/my-cases/(\d+)',path)
         if detail:self.dev5_access_case(int(detail[1]));return True
         file=re.fullmatch(r'/my-cases/(\d+)/documents/(\d+)/(file|preview)',path)
@@ -141,6 +142,7 @@ class Dev5AccessMixin:
         if path=='/logout':return False
         if path=='/account/update':self.dev5_access_account_update(fields);return True
         if path=='/account/password':self.dev5_access_account_password(fields);return True
+        if re.fullmatch(r'/my-cases/\d+/time/add',path): return self.cb_post(path,fields)
         note=re.fullmatch(r'/my-cases/(\d+)/note',path)
         if note:self.dev5_access_note(int(note[1]),fields);return True
         task=re.fullmatch(r'/my-cases/(\d+)/tasks/(\d+)/toggle',path)
@@ -214,6 +216,7 @@ class Dev5AccessMixin:
                 ORDER BY id DESC LIMIT 50''',(cid,)).fetchall()
             can_edit=self._rk5_check_case(con,cid,write=True)
         body=f'<div class="card"><p><b>Klient:</b> {esc(c["client"])} · <b>Sąd:</b> {esc(c["court"])} · <b>Status:</b> {esc(c["status"])}</p><p>{esc(c["subject"])}</p><p><b>Następna czynność:</b> {esc(c["next_step"])} · {esc(c["next_date"])}</p></div>'
+        body+=f'<div class="card"><a class="btn" href="/my-cases/{cid}/time">Moja ewidencja czasu pracy</a></div>'
         body+='<div class="card"><h2>Dokumenty</h2>'
         for x in docs:
             if x['stored_name']:

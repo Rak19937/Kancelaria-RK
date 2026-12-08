@@ -57,6 +57,8 @@ def render_sidebar_navigation(active, user, esc):
     parts = []
     for section, original_items in NAV_SECTIONS:
         items = list(original_items)
+        if section == 'PRACA' and user and user['role'] == 'admin':
+            items.insert(5, ('/billing/clients', 'PLN', 'Rozliczenia klientów', 'client-billing'))
         if section == 'SYSTEM' and user and user['role'] == 'admin':
             items.extend(ADMIN_ITEMS)
         links = ''.join(

@@ -163,7 +163,7 @@ def child():
     with app.db() as c:assert c.execute('PRAGMA user_version').fetchone()[0]==333
     (folder/'file.txt').write_bytes(b'doc');app.init_db();assert app.stop_worker(15)
     with app.db() as c:
-        assert c.execute('PRAGMA user_version').fetchone()[0]==334
+        assert c.execute('PRAGMA user_version').fetchone()[0]==SCHEMA_VERSION
         assert c.execute('SELECT file_hash FROM draft_versions').fetchone()[0]==hashlib.sha256(b'old draft').hexdigest()
     for name in (stored,version):
         p=app.DRAFTS_DIR/name;p.write_bytes(b'tampered')
