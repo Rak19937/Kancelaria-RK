@@ -22,14 +22,19 @@ def check_identity(con, maximum, *, allow_empty=False):
     objects={r[0]:r[1] for r in con.execute("SELECT name,type FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")}
     if allow_empty and not objects and version==0 and ident==0: return version
     if version not in LEGACY_VERSIONS: raise RuntimeError(f'Nieobsługiwany schemat RK: {version}.')
+    from rk_core.schema_profiles import is_legacy_332
+    legacy_versions = is_legacy_332(con, version, ident)
     required=PROFILES.get(version,CORE_COLUMNS)
+    if legacy_versions:
+        from rk_core.schema_profiles import LEGACY_COLUMNS
+        required={**required, 'document_versions': LEGACY_COLUMNS}
     if version>=334 and ident!=APPLICATION_ID:
         raise RuntimeError('Brak identyfikatora bazy RK')
     for table,cols in required.items():
         if objects.get(table)!='table' or not cols <= {r[1] for r in con.execute(f'PRAGMA table_info({table})')}:
             raise RuntimeError('Nie rozpoznano bazy RK KANCELARIA: brak wymaganej struktury '+table)
     from rk_core.schema_constraints23 import check_constraints
-    check_constraints(con,version)
+    check_constraints(con,version,legacy_document_versions=legacy_versions)
     return version
 
 def verify_identity(path,maximum,*,allow_empty=False):
