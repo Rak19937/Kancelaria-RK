@@ -8,6 +8,7 @@ import os
 import shutil
 import sqlite3
 import tempfile
+import threading
 import time
 import unittest
 import zipfile
@@ -105,7 +106,7 @@ class SecurityTests(unittest.TestCase):
 
 class WorkerTests(unittest.TestCase):
     def test_queued_inbox_does_not_block_http_or_create_case_document(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as cleanup:
             root=Path(tmp);f=root/'documents';f.mkdir()
             dbfile=root/'db.sqlite3'
             # Context manager on sqlite3.Connection commits, but does not close.
@@ -125,19 +126,35 @@ class WorkerTests(unittest.TestCase):
                     con.row_factory=sqlite3.Row
                     with con:
                         yield con
+            from rk_domains.ocr.worker import stop_worker
+            ocr_started = threading.Event()
+            ocr_release = threading.Event()
+            ocr_finished = threading.Event()
+            # ExitStack runs callbacks in reverse order, before removing the DB.
+            cleanup.callback(lambda: self.assertTrue(stop_worker(timeout=15), 'Worker OCR nie został zatrzymany.'))
+            cleanup.callback(ocr_release.set)
             def fake_ocr(name,data):
-                time.sleep(0.25)
-                return ('Sąd zobowiązuje w terminie 14 dni',0,'tekst','')
+                ocr_started.set()
+                try:
+                    if not ocr_release.wait(20):
+                        raise RuntimeError('Test OCR: nie zwolniono blokady.')
+                    return ('Sąd zobowiązuje w terminie 14 dni',0,'tekst','')
+                finally:
+                    ocr_finished.set()
             app=SimpleNamespace(FILES_DIR=f,INBOX_ASYNC_MODE=True,db=getdb,
                 safe_filename=lambda s:Path(s).name,extract_document_text=fake_ocr,
                 atomic_write_bytes=lambda p,b:(p.parent.mkdir(parents=True,exist_ok=True),p.write_bytes(b)),
                 log_app_exception=lambda *args:None)
-            start=time.monotonic()
             ident=stage_inbox_upload(app,('pismo.txt',b'test'), 'test',allowed_suffixes={'.txt'},max_bytes=1024)
-            self.assertLess(time.monotonic()-start,0.2,'Upload jest blokowany przez OCR.')
+            # The upload must return while OCR is still blocked by our event.
+            self.assertTrue(ocr_started.wait(15), 'Worker nie rozpoczął OCR.')
+            self.assertFalse(ocr_finished.is_set(), 'Upload czekał na zakończenie OCR.')
             with getdb() as con:
+                self.assertEqual(job_state(con,ident)['state'],'processing')
                 self.assertEqual(con.execute('SELECT COUNT(*) FROM documents').fetchone()[0],0)
-            for _ in range(80):
+            ocr_release.set()
+            deadline=time.monotonic()+15
+            while time.monotonic()<deadline:
                 with getdb() as con:
                     state=job_state(con,ident)
                 if state['state']=='ready':break
@@ -148,8 +165,6 @@ class WorkerTests(unittest.TestCase):
                 self.assertIn('14 dni',row['extracted_text'])
                 self.assertEqual(row['status'],'pending')
                 self.assertEqual(con.execute('SELECT COUNT(*) FROM documents').fetchone()[0],0)
-            from rk_domains.ocr.worker import stop_worker
-            self.assertTrue(stop_worker())
 
 
 if __name__=='__main__':unittest.main(verbosity=2)

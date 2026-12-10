@@ -472,6 +472,17 @@ class DocumentsHTTPMixin:
             linked = linked_records_panel(con,'document',d)
         # Bez zmian w danych dokumentów, oryginalnym podglądzie i relacjach.
         body = f'<div class="rk-ux-document-grid"><div class="rk-ux-main">{body}</div>{context_panel}</div>' + linked
+        # RK_NEXT_RC1: nie modyfikuje OCR, bazy ani plików. Weryfikacja ograniczona do tej samej sprawy.
+        try:
+            from rk_domains.rk_next.document_check import check_case, panel
+            source = dict(d)
+            source['extracted_text'] = bodytxt or source.get('extracted_text') or ''
+            with db() as con:
+                check_html = panel(check_case(con, source))
+            body += check_html
+        except Exception as exc:
+            log_app_exception('/document/check', exc)
+            body += "<div class='card'>RK DOCUMENT CHECK: weryfikacja niedostępna.</div>"
         self.send_html(layout('Podgląd dokumentu',extra_css+body,'documents'))
 
 

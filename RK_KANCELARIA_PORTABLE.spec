@@ -10,6 +10,8 @@ icon = base / 'assets' / 'rk_kancelaria.ico'
 datas = [
     (str(base / 'assets'), 'assets'),
     (str(base / 'README_TRUE_PORTABLE.txt'), '.'),
+    # RK_NEXT_RC1: lokalny katalog powitań.
+    (str(base / 'rk_domains' / 'rk_next' / 'humor_pl.json'), 'rk_domains/rk_next'),
 ]
 
 for pkg in ('reportlab', 'openpyxl', 'tzdata'):

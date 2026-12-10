@@ -2108,12 +2108,22 @@ def restore_from_trash(con: sqlite3.Connection, trash_id: int, author: str) -> t
     # Kolumny zgodne z docelowym schematem, wartości wiązane.
     allowed_tables={item[0] for item in TRASH_TABLES.values()}
     if tr['entity_type']=='document':
-        from rk_core.snapshot_consistency import sha256_file
+        from rk_core.draft_integrity import attachment_hash
+        case_id=payload.get('case_id')
+        if not isinstance(case_id, (int, str)) or not re.fullmatch(r'[1-9][0-9]*', str(case_id)):
+            raise RuntimeError('Nieprawidłowy identyfikator sprawy dokumentu w koszu.')
+        if int(case_id) != tr['case_id']:
+            raise RuntimeError('Niezgodne powiązanie sprawy dokumentu w koszu.')
+        folder=FILES_DIR/f"sprawa_{case_id}"
         for item in [payload,*payload.get('_rk_versions',[])]:
             name=item.get('stored_name')
-            if not name: continue
-            folder=(FILES_DIR/f"sprawa_{payload['case_id']}").resolve(); path=folder/name
-            if path.is_symlink() or folder not in path.resolve().parents or not path.is_file() or (item.get('file_hash') and sha256_file(path)!=item['file_hash']):
+            if name is None or name=='': continue
+            if not isinstance(name, str):
+                raise RuntimeError('Nieprawidłowa ścieżka dokumentu w koszu.')
+            # Never resolve an untrusted case directory first: doing so loses
+            # the evidence that it is a link or a reparse point.
+            digest=attachment_hash(folder,name)
+            if item.get('file_hash') and digest!=item['file_hash']:
                 raise RuntimeError('Brak lub uszkodzony plik dokumentu w koszu.')
     restored=insert_record(con,table,data,allowed_tables=allowed_tables,allowed_columns=cols).lastrowid
     if tr['entity_type']=='document':
@@ -2205,6 +2215,13 @@ def is_case_pinned(user_id: int | None, case_id: int) -> bool:
 def layout(title: str, body: str, active: str = "") -> str:
     body = nav_strip(title) + quick_nav_html() + body
     user = current_request_user()
+    # RK_NEXT_RC1: lokalne powitanie tylko dla zalogowanego użytkownika.
+    if user and (active in ('dashboard','home','today') or title in ('Pulpit','Dzisiaj','Strona główna')):
+        try:
+            from rk_domains.rk_next.humor import greeting_html
+            body = greeting_html(user['id'],user['author_name']) + body
+        except Exception as exc:
+            report_failure('rk.lex_humor', exc)
     nav_html = render_sidebar_navigation(active, user, esc)
     if user:
         role = "Administrator" if user['role']=='admin' else "Użytkownik"

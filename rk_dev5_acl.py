@@ -89,7 +89,7 @@ def secure_page(title, body):
     input,textarea,select{padding:9px;border:1px solid #afc6be;border-radius:6px;max-width:100%%}
     button,.btn{display:inline-block;padding:8px 14px;background:#10644e;color:white;text-decoration:none;border:0;border-radius:7px;cursor:pointer}
     button.danger{background:#9b302b}label{display:block;margin:12px 0 5px}
-    </style></head><body><header><nav><strong>RK KANCELARIA</strong><a href="/my-cases">Moje sprawy</a><a href="/account">Moje konto</a>
+    </style></head><body><header><nav><strong>RK KANCELARIA</strong><a href="/my-cases">Moje sprawy</a><a href="/rk-onboarding">RK ONBOARDING</a><a href="/account">Moje konto</a>
     <form method="post" action="/logout"><button>Wyloguj</button></form></nav></header>
     <main><h1>%s</h1>%s</main></body></html>''' % (esc(title), esc(title), body)
 
@@ -116,6 +116,9 @@ class Dev5AccessMixin:
     def dev5_access_get(self,path,qs):
         user=self._rk5_user()
         admin=user['role']=='admin'
+        if path=='/rk-onboarding':
+            from rk_domains.rk_next.onboarding import get_page
+            get_page(self,qs);return True
         manage=re.fullmatch(r'/case/(\d+)/access',path)
         if manage and admin:
             self.dev5_access_admin(int(manage[1]));return True
@@ -135,6 +138,9 @@ class Dev5AccessMixin:
     def dev5_access_post(self,path,fields,files):
         user=self._rk5_user()
         admin=user['role']=='admin'
+        if path=='/rk-onboarding/change':
+            from rk_domains.rk_next.onboarding import post_change
+            post_change(self,fields);return True
         change=re.fullmatch(r'/case/(\d+)/access/(grant|revoke)',path)
         if admin and change:
             self.dev5_access_admin_change(int(change[1]),change[2],fields);return True

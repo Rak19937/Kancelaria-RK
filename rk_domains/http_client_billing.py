@@ -62,7 +62,7 @@ class ClientBillingHTTPMixin:
         return self.cb_send('Nie wykonano operacji',f'<div class="card">{esc(msg)}</div>',400,team)
 
     def cb_get(self,path,qs):
-        m=re.fullmatch(r'/billing/clients(?:/(\d+)(?:/period/(\d+)/(pdf|docx|xlsx))?)?',path)
+        m=re.fullmatch(r'/billing/clients(?:/(\d+)(?:/period/(\d+)/(pdf|docx|xlsx|csv))?)?',path)
         team=re.fullmatch(r'/my-cases/(\d+)/time',path)
         if not m and not team: return False
         try:
@@ -102,12 +102,17 @@ class ClientBillingHTTPMixin:
 
     def cb_client_list(self,qs):
         query=b.text((qs.get('q') or [''])[0],100)
+        status=(qs.get('status') or [''])[0]
+        status=status if status in ('active','inactive') else ''
         with self.rk_runtime.db() as con:
             rows=con.execute('''SELECT e.id,e.display_name,bc.cycle,COUNT(l.case_id) AS n FROM entities e
               LEFT JOIN billing_clients bc ON bc.entity_id=e.id LEFT JOIN billing_client_cases l ON l.entity_id=e.id
-              WHERE e.display_name LIKE ? GROUP BY e.id ORDER BY bc.entity_id IS NULL,e.display_name,e.id LIMIT 200''',('%'+query+'%',)).fetchall()
+              WHERE e.display_name LIKE ? AND (?='' OR (?='active' AND bc.entity_id IS NOT NULL) OR (?='inactive' AND bc.entity_id IS NULL)) GROUP BY e.id ORDER BY bc.entity_id IS NULL,e.display_name,e.id LIMIT 201''',('%'+query+'%',status,status,status)).fetchall()
         body='<div class="card"><a class="btn" href="/entities">Kartoteki osób i podmiotów</a><p>Wybierz kartotekę klienta (maks. 200 wyników). Aktywuj rozliczenia i przypisz sprawy jawnie.</p><form method="get" action="/billing/clients">'+field('q','Szukaj',query)+'<button>Szukaj</button></form></div>'
-        for r in rows: body+=f'<div class="card"><a href="/billing/clients/{r["id"]}"><b>{esc(r["display_name"])}</b> · #{r["id"]}</a> — {r["n"]} spraw · {esc(cb.CYCLES.get(r["cycle"],"Nieaktywne"))}</div>'
+        from urllib.parse import urlencode
+        filters=' '.join(f'<a class="btn small" href="/billing/clients?{esc(urlencode(dict(q=query,status=key)))}">{esc(label)}</a>' for key,label in (('', 'Wszystkie'),('active','Rozliczani'),('inactive','Bez rozliczeń')))
+        body+=f'<div class="card"><h2>Ewidencja klientów i kartotek</h2>{filters}<p>Wyniki: {min(len(rows),200)}{"+" if len(rows)>200 else ""}</p></div>'
+        for r in rows[:200]: body+=f'<div class="card"><a href="/billing/clients/{r["id"]}"><b>{esc(r["display_name"])}</b> · #{r["id"]}</a> — {r["n"]} spraw · {esc(cb.CYCLES.get(r["cycle"],"Nieaktywne"))}</div>'
         self.cb_send('Rozliczenia klientów',body)
 
     def cb_client_page(self,eid,qs):
@@ -180,7 +185,7 @@ class ClientBillingHTTPMixin:
         body+='</div><div class="card" id="history"><h2>Historia rozliczeń (ostatnie 100)</h2>'
         for r in reports:
             pid=r['id'];d=json.loads(r['payload']);body+=f'<details><summary>#{pid} · {esc(r["date_from"])} – {esc(r["date_to"])} · {cb.STATUSES[r["status"]]} · {b.money(d["net"]+d["vat"])}</summary><p>Faktura: {esc(r["invoice"])}</p>'
-            for ext in ('pdf','docx','xlsx'): body+=f'<a class="btn" href="{url}/period/{pid}/{ext}">{ext.upper()}</a> '
+            for ext in ('pdf','docx','xlsx','csv'): body+=f'<a class="btn" href="{url}/period/{pid}/{ext}">{ext.upper()}</a> '
             if r['status']=='approved': body+=form(url+'/status',hidden('period_id',pid)+hidden('status','invoiced')+field('invoice','Nr faktury',extra='required maxlength="120"'),'Zafakturowano')+form(url+'/status',hidden('period_id',pid)+hidden('status','void')+field('reason','Przyczyna anulowania',extra='required maxlength="500"'),'Anuluj zatwierdzenie')
             elif r['status']=='invoiced': body+=form(url+'/status',hidden('period_id',pid)+hidden('status','paid'),'Oznacz jako opłacone (nie księguje wpłaty)')
             body+='</details>'
@@ -234,5 +239,9 @@ class ClientBillingHTTPMixin:
         value=cb.report_text(r)
         if ext=='pdf': raw=b.pdf_bytes(value,find_pdf_font());mime='application/pdf'
         elif ext=='docx': raw=b.docx_bytes(value);mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        elif ext=='csv':
+            # RK_NEXT_RC1: istniejący administrator i zatwierdzony snapshot klienta.
+            from rk_domains.rk_next.billing_report import period_csv
+            raw=period_csv(r);mime='text/csv; charset=utf-8'
         else: raw=cb.xlsx_bytes(r);mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         self.send_response(200);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(raw)));self.send_header('Content-Disposition',f'attachment; filename="rk-client-{eid}-period-{pid}.{ext}"');self.send_header('Cache-Control','private, no-store');self.send_header('X-Content-Type-Options','nosniff');self.end_headers();self.wfile.write(raw)

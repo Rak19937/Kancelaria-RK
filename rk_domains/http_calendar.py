@@ -91,6 +91,11 @@ class CalendarHTTPMixin:
         last = first.replace(day=days_in)
         start = first - timedelta(days=first.weekday())
         end = last + timedelta(days=(6 - last.weekday()))
+        # RK_NEXT_RC1: jeden kalendarz, zakres i kategorie.
+        from rk_domains.rk_next.calendar_view import parse_view, date_range, controls, filter_items, view_url, day_groups, color_for
+        anchor, span, category_filter = parse_view(qs, date.today() if first == date.today().replace(day=1) else first)
+        first = anchor.replace(day=1)
+        start, end, prev, nxt = date_range(anchor, span)
         case_filter = 0
         try:
             case_filter = int((qs.get('case_id') or ['0'])[0] or 0)
@@ -155,13 +160,19 @@ class CalendarHTTPMixin:
         cells = []
         cur = start
         while cur <= end:
-            items = bydate.get(cur.isoformat(), [])
+            items = filter_items(bydate.get(cur.isoformat(), []), category_filter)
             event_parts = []
-            for kind, title, cid, pr, url in items[:5]:
-                content = f"<b>{esc(kind)}</b><span>{esc(title)}</span>"
-                target=url or (f'/case/{cid}' if cid else '')
-                event_parts.append(f"<a class='calendar-event p-{esc(pr)}' href='{esc(target)}'>{content}</a>" if target else f"<div class='calendar-event p-{esc(pr)}'>{content}</div>")
-            more = f"<a class='ux6-day-open' href='/calendar/day?date={cur.isoformat()}'>+{len(items)-5} więcej — otwórz dzień</a>" if len(items) > 5 else ''
+            groups = day_groups(items) if span == 'day' else [('', items[:5])]
+            for group_label, group_items in groups:
+                if group_label:
+                    event_parts.append(f"<div class='small muted' style='margin-top:8px;font-weight:bold'>{esc(group_label)}</div>")
+                for kind, title, cid, pr, url in group_items:
+                    content = f"<b>{esc(kind)}</b><span>{esc(title)}</span>"
+                    target=url or (f'/case/{cid}' if cid else '')
+                    color = color_for(kind)
+                    style = f" style='border-left:4px solid {color}'"
+                    event_parts.append(f"<a class='calendar-event p-{esc(pr)}'{style} href='{esc(target)}'>{content}</a>" if target else f"<div class='calendar-event p-{esc(pr)}'{style}>{content}</div>")
+            more = f"<a class='ux6-day-open' href='/calendar/day?date={cur.isoformat()}'>+{len(items)-5} więcej — otwórz dzień</a>" if len(items) > 5 and span != "day" else ''
             cls = ' outside' if cur.month != first.month else ''
             cls += ' today' if cur == date.today() else ''
             day_url=f"/calendar/day?date={cur.isoformat()}"
@@ -175,10 +186,17 @@ class CalendarHTTPMixin:
         user_opts = '<option value="">— bez przypisania —</option>' + ''.join(
             f"<option value='{u['id']}'>{esc(user_display_name(u))}</option>" for u in users
         )
-        cf = f"&case_id={case_filter}" if case_filter else ''
-        body = f"""<div class='topbar'><div><h1>Kalendarz kancelarii</h1><div class='sub'>Rozprawy, terminy, zadania, monity i alerty w jednym miejscu.</div></div><div><a class='btn' href='/calendar?month={prev.strftime('%Y-%m')}{cf}'>←</a> <b class='calendar-month-title'>{first.strftime('%m.%Y')}</b> <a class='btn' href='/calendar?month={nxt.strftime('%Y-%m')}{cf}'>→</a></div></div>
-        <div class='card'><form method='get' action='/calendar' class='form-grid compact-form'><input type='hidden' name='month' value='{first.strftime('%Y-%m')}'><div class='full'><label>Filtr sprawy</label><select name='case_id' onchange='this.form.submit()'>{case_opts}</select></div></form></div>
-        <section class='calendar-board'><div class='calendar-weekdays'>{''.join(f'<div>{x}</div>' for x in ['Pon','Wt','Śr','Czw','Pt','Sob','Niedz'])}</div><div class='calendar-grid'>{''.join(cells)}</div></section>
-        <div class='card'><h2>Dodaj wpis</h2><div class='small muted' style='margin-bottom:10px'>Monit, zadanie, termin procesowy i płatność utworzą automatycznie powiązane zadanie. Rozprawa, posiedzenie i mediacja pozostaną wpisem kalendarza.</div><form method='post' action='/alert/create' class='form-grid'><input type='hidden' name='return_to' value='/calendar?month={first.strftime('%Y-%m')}'><div><label>Sprawa</label><select name='case_id'>{case_opts}</select></div><div><label>Data *</label><input type='date' name='alert_date' required></div><div><label>Rodzaj</label><select name='alert_type'>{type_opts}</select></div><div><label>Priorytet</label><select name='priority'>{prio_opts}</select></div><div class='full'><label>Nazwa *</label><input name='title' required></div><div><label>Wykonawca</label><select name='assigned_user_id'>{user_opts}</select></div><div class='full'><label>Opis</label><textarea name='description'></textarea></div><div class='full'><button class='btn primary'>Dodaj</button></div></form></div>"""
+        prev_url = esc(view_url(prev,span,category_filter,case_filter))
+        next_url = esc(view_url(nxt,span,category_filter,case_filter))
+        range_label = first.strftime('%m.%Y') if span == 'month' else (anchor.isoformat() if span == 'day' else f'{start.isoformat()} – {end.isoformat()}')
+        extra_controls = controls(anchor,span,category_filter,case_filter)
+        board_style = " style='grid-template-columns:1fr'" if span == 'day' else ''
+        weekday_labels = [anchor.strftime('%d.%m')] if span == 'day' else ['Pon','Wt','Śr','Czw','Pt','Sob','Niedz']
+        return_url = esc(view_url(anchor,span,category_filter,case_filter))
+        body = f"""<div class='topbar'><div><h1>Kalendarz kancelarii</h1><div class='sub'>Rozprawy, terminy, zadania, monity i alerty w jednym miejscu.</div></div><div><a class='btn' href='{prev_url}'>←</a> <b class='calendar-month-title'>{range_label}</b> <a class='btn' href='{next_url}'>→</a></div></div>
+        {extra_controls}
+        <div class='card'><form method='get' action='/calendar' class='form-grid compact-form'><input type='hidden' name='month' value='{first.strftime('%Y-%m')}'><input type='hidden' name='anchor' value='{anchor.isoformat()}'><input type='hidden' name='span' value='{span}'><input type='hidden' name='category' value='{esc(category_filter)}'><div class='full'><label>Filtr sprawy</label><select name='case_id' onchange='this.form.submit()'>{case_opts}</select></div></form></div>
+        <section class='calendar-board'><div class='calendar-weekdays'{board_style}>{''.join(f'<div>{x}</div>' for x in weekday_labels)}</div><div class='calendar-grid'{board_style}>{''.join(cells)}</div></section>
+        <div class='card'><h2>Dodaj wpis</h2><div class='small muted' style='margin-bottom:10px'>Monit, zadanie, termin procesowy i płatność utworzą automatycznie powiązane zadanie. Rozprawa, posiedzenie i mediacja pozostaną wpisem kalendarza.</div><form method='post' action='/alert/create' class='form-grid'><input type='hidden' name='return_to' value='{return_url}'><div><label>Sprawa</label><select name='case_id'>{case_opts}</select></div><div><label>Data *</label><input type='date' name='alert_date' required></div><div><label>Rodzaj</label><select name='alert_type'>{type_opts}</select></div><div><label>Priorytet</label><select name='priority'>{prio_opts}</select></div><div class='full'><label>Nazwa *</label><input name='title' required></div><div><label>Wykonawca</label><select name='assigned_user_id'>{user_opts}</select></div><div class='full'><label>Opis</label><textarea name='description'></textarea></div><div class='full'><button class='btn primary'>Dodaj</button></div></form></div>"""
         self.send_html(layout('Kalendarz', body, 'calendar'))
 

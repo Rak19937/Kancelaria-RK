@@ -49,6 +49,7 @@ ADMIN_ITEMS = (
     ('/calendar-sync', '▦', 'Google / Outlook', 'calendar-sync'),
     ('/court-portal', '⚖', 'Portal Informacyjny', 'court-portal'),
     ('/admin/users', '♟', 'Użytkownicy', 'users'),
+    ('/rk-onboarding', '☑', 'RK ONBOARDING', 'rk-onboarding'),
 )
 
 
